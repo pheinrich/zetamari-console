@@ -22,7 +22,7 @@ import { adjustStock } from '@/libs/stock'
 import { markOrdersScheduleStale } from '@/db/actions/scheduling'
 import { orderShipDate } from '@/utils/shipDate'
 
-// Order-level status the /production table filters on - not a stored
+// Order-level status the /pipeline table filters on - not a stored
 // column, derived fresh each read from the order's Pieces still shown
 // (those not yet handed off on a Shipment). 'ready' means they're all
 // Ready - made, waiting to ship; 'new' means they're all still untouched
@@ -42,7 +42,7 @@ function orderStatus( order, orderPieces, productsById )
   return allAtFirstPhase ? 'new' : 'in-progress'
 }
 
-// Every Piece not yet handed off on a Shipment, for the /production
+// Every Piece not yet handed off on a Shipment, for the /pipeline
 // table - grouped/filtered/tabbed client-side. Both associations are
 // declared directly on Piece.js, unlike OrderProduct's, so a plain eager
 // include works here without the manual-join workaround order.js needs.

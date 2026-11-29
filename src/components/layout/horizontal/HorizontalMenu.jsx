@@ -77,21 +77,11 @@ const HorizontalMenu = ({}) => {
           <MenuItem href='/calculator' icon={<i className='ri-ruler-2-line' />}>
             visualizer
           </MenuItem>
+          <MenuItem href='/pipeline' icon={<i className='ri-layout-grid-line' />}>
+            pipeline
+          </MenuItem>
           <MenuItem href='/customers' icon={<i className='ri-contacts-book-line' />}>
             address book
-          </MenuItem>
-        </SubMenu>
-
-        <SubMenu label='production' icon={<i className='ri-layout-grid-line' />}>
-          <MenuItem href='/production' icon={<i className='ri-layout-grid-line' />}>
-            in progress
-          </MenuItem>
-          <MenuItem
-            href='/shipments'
-            icon={<i className='ri-box-3-line' />}
-            suffix={openShipments > 0 && <Chip size='small' color='error' label={openShipments} />}
-          >
-            shipments
           </MenuItem>
         </SubMenu>
 
@@ -112,6 +102,13 @@ const HorizontalMenu = ({}) => {
           </MenuItem>
           <MenuItem href='/orders' icon={<i className='ri-shopping-bag-3-line' />}>
             accepted
+          </MenuItem>
+          <MenuItem
+            href='/shipments'
+            icon={<i className='ri-box-3-line' />}
+            suffix={openShipments > 0 && <Chip size='small' color='error' label={openShipments} />}
+          >
+            shipments
           </MenuItem>
         </SubMenu>
 

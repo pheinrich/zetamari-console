@@ -4,7 +4,7 @@
 // consumeOrdinaryCapacity, plus the Capacity-formula parsing helpers
 // only the retired Capacity calendar used) was removed with capacity
 // planning itself - see docs/adr/0008. What's left is the
-// Production-Phase-sequencing logic the /production table still needs,
+// Production-Phase-sequencing logic the /pipeline table still needs,
 // which has nothing to do with Capacity.
 import { computeDefaultQuantities, convertToRateUnit } from './costFactors'
 

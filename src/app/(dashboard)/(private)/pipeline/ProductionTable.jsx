@@ -279,7 +279,7 @@ export default function ProductionTable( {pieces} )
 
   return (
     <Card>
-      <CardHeader title='Production' subheader='Filter and advance Pieces through their production phases' />
+      <CardHeader title='Pipeline' subheader='Filter and advance Pieces through their production phases' />
       <CardContent className='flex flex-wrap items-end gap-4'>
         <TextField
           size='small'

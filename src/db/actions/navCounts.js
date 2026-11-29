@@ -13,7 +13,7 @@ import { auth } from '@/lib/auth'
 //                      parsed, ignored or failed (Inbound)
 //   newChannelOrders   Channel Orders still 'new' - awaiting accept or
 //                      dismiss (Parsed)
-//   openShipments      Shipments not yet handed off (Shipments)
+//   openShipments      Shipments not yet handed off (Orders > Shipments)
 export async function readNavCounts()
 {
   if( !await auth() )
