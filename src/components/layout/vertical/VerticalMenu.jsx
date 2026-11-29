@@ -63,15 +63,11 @@ const VerticalMenu = ({ scrollMenu }) => {
           <MenuItem href='/calculator' icon={<i className='ri-ruler-2-line' />}>
             visualizer
           </MenuItem>
+          <MenuItem href='/customers' icon={<i className='ri-contacts-book-line' />}>
+            address book
+          </MenuItem>
         </MenuSection>
         <MenuSection label='production'>
-          <MenuItem
-            href='/channel-orders'
-            icon={<i className='ri-inbox-line' />}
-            suffix={newChannelOrders > 0 && <Chip size='small' color='error' label={newChannelOrders} />}
-          >
-            inbound
-          </MenuItem>
           <MenuItem href='/production' icon={<i className='ri-layout-grid-line' />}>
             in progress
           </MenuItem>
@@ -80,19 +76,26 @@ const VerticalMenu = ({ scrollMenu }) => {
             icon={<i className='ri-box-3-line' />}
             suffix={openShipments > 0 && <Chip size='small' color='error' label={openShipments} />}
           >
-            outbound
+            shipments
           </MenuItem>
         </MenuSection>
         <MenuSection label='orders'>
-          <MenuItem href='/orders' icon={<i className='ri-shopping-bag-3-line' />}>
-            accepted
-          </MenuItem>
           <MenuItem
-            href='/channels'
+            href='/channel-emails'
             icon={<i className='ri-mail-line' />}
             suffix={receivedEmails > 0 && <Chip size='small' color='error' label={receivedEmails} />}
           >
-            channels
+            inbound
+          </MenuItem>
+          <MenuItem
+            href='/channel-orders'
+            icon={<i className='ri-inbox-line' />}
+            suffix={newChannelOrders > 0 && <Chip size='small' color='error' label={newChannelOrders} />}
+          >
+            parsed
+          </MenuItem>
+          <MenuItem href='/orders' icon={<i className='ri-shopping-bag-3-line' />}>
+            accepted
           </MenuItem>
         </MenuSection>
         <MenuSection label='events'>
@@ -121,9 +124,6 @@ const VerticalMenu = ({ scrollMenu }) => {
           </MenuItem>
         </MenuSection>
         <MenuSection label='config'>
-          <MenuItem href='/customers' icon={<i className='ri-contacts-book-line' />}>
-            address book
-          </MenuItem>
           <MenuItem href='/users' icon={<i className='ri-team-line' />}>
             users
           </MenuItem>

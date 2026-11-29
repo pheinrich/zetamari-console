@@ -154,7 +154,7 @@ export default function ChannelOrdersListTable( {orderData, etsy, etsyOutcome} )
   return (
     <Card>
       <CardHeader
-        title='Channel Orders'
+        title='Parsed Channel Orders'
         subheader='Orders received from sales channels, awaiting review'
         action={(
           <div className='flex flex-wrap items-center gap-4'>

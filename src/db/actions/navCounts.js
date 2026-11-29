@@ -10,10 +10,10 @@ import { auth } from '@/lib/auth'
 
 // The menu's bubbles (hooks/useNavCounts.js):
 //   receivedEmails     Inbound Emails still 'received' - arrived, not yet
-//                      parsed, ignored or failed (Channels)
+//                      parsed, ignored or failed (Inbound)
 //   newChannelOrders   Channel Orders still 'new' - awaiting accept or
-//                      dismiss (Inbound)
-//   openShipments      Shipments not yet handed off (Outbound)
+//                      dismiss (Parsed)
+//   openShipments      Shipments not yet handed off (Shipments)
 export async function readNavCounts()
 {
   if( !await auth() )
