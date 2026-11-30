@@ -79,7 +79,7 @@ export default function ShipmentsListTable( {shipments} )
       columnHelper.accessor( s => customerFullName( s.Order?.Customer ), {
         id: 'customer',
         header: 'Customer',
-        cell: ({row}) => <CustomerName customer={row.original.Order?.Customer} noWrap />,
+        cell: ({row}) => <CustomerName customer={row.original.Order?.Customer} />,
       } ),
       columnHelper.accessor( s => STEPS.indexOf( s.step ), {
         id: 'step',

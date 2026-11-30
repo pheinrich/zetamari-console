@@ -28,7 +28,8 @@ import {
 } from '@tanstack/react-table'
 
 import CustomerTableFilters from './CustomerTableFilters'
-import { customerContactName, customerDisplayName, customerFullName, personName } from '@/utils/customerName'
+import CustomerName from '@/components/CustomerName'
+import { customerFullName, personName } from '@/utils/customerName'
 import { deleteCustomer } from '@/db/actions/person'
 import { useTableViewState } from '@/hooks/useTableViewState'
 import { multiFieldFuzzyFilter } from '@/utils/multiFieldFuzzyFilter'
@@ -128,10 +129,7 @@ export default function CustomersListTable( {customerData} )
               <i className='ri-user-line text-lg' />
             </CustomAvatar>
             <div className='flex flex-col'>
-              <Typography component={Link} href={`/customers/${row.original.id}`} className='font-medium' color='text.primary'>
-                {customerDisplayName( row.original )}
-              </Typography>
-              {customerContactName( row.original ) && <Typography variant='body2'>{customerContactName( row.original )}</Typography>}
+              <CustomerName customer={row.original} href={`/customers/${row.original.id}`} />
               {row.original.email && <Typography variant='body2'>{row.original.email}</Typography>}
             </div>
           </div>

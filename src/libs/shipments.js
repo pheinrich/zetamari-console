@@ -13,7 +13,7 @@ import sequelize from '@/db/sequelize'
 import { makesPieces } from '@/libs/channelOrders/accept'
 import { PHASE_ORDER } from '@/libs/pieceScheduling'
 import { adjustStock } from '@/libs/stock'
-import { CARRIER_MODES, SHIPMENT_STEPS, TRANSPORT_MODES } from '@/utils/shipments'
+import { CARRIER_MODES, SHIPMENT_STEPS, TRANSPORT_MODES, carrierOf } from '@/utils/shipments'
 
 // Shipments: an Order's physical hand-offs - see CONTEXT.md's Shipment
 // entry and docs/adr/0009. The rules kept here:
@@ -182,8 +182,6 @@ function details( fields )
   return out
 }
 
-const CARRIER = /^(USPS|UPS|FedEx|DHL)\b/i
-
 // A new Shipment's starting details: the ship-to and shipping method of
 // a Channel Order it came from, else the customer's address.
 async function defaults( order, transaction )
@@ -198,7 +196,7 @@ async function defaults( order, transaction )
   const shipTo = channelOrders.map( c => c.shipTo ).find( Boolean )
 
   if( shipTo )
-    return {shipTo, service: method, carrier: method?.match( CARRIER )?.[1] ?? null}
+    return {shipTo, service: method, carrier: carrierOf( method )}
 
   const customer = order.customerId ? await Person.findByPk( order.customerId, {include: [Address], transaction} ) : null
   const home = customer?.Address
@@ -216,7 +214,7 @@ async function defaults( order, transaction )
     email: customer.email,
   }
 
-  return {shipTo: address && [address.street1, address.city].some( Boolean ) ? address : null, service: method, carrier: method?.match( CARRIER )?.[1] ?? null}
+  return {shipTo: address && [address.street1, address.city].some( Boolean ) ? address : null, service: method, carrier: carrierOf( method )}
 }
 
 // `fields`: {lines: [{productId, quantity}], transportMode, carrier,

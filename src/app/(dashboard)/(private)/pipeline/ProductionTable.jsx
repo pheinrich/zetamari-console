@@ -432,7 +432,7 @@ export default function ProductionTable( {pieces} )
                         <Link href={`/orders/${piece.Order?.id}`}>#{piece.Order?.id}</Link>
                       </td>
                       <td>
-                        <CustomerName customer={piece.Order?.Customer} variant='body2' noWrap />
+                        <CustomerName customer={piece.Order?.Customer} dense />
                       </td>
                       <td>
                         <DateCell date={piece.Order?.GroutingDay?.date} origin={piece.Order?.GroutingDay?.origin} />

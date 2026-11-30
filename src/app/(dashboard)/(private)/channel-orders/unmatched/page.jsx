@@ -5,9 +5,10 @@ import CardHeader from '@mui/material/CardHeader'
 import CardContent from '@mui/material/CardContent'
 import Typography from '@mui/material/Typography'
 
+import { NameLines } from '@/components/CustomerName'
 import { readProductOptions, readUnmatchedLines } from '@/db/actions/channelOrder'
 import tableStyles from '@core/styles/table.module.css'
-import { buyerLabel, channelLabel, money } from '../channelOrderFormat'
+import { buyerNames, channelLabel, money } from '../channelOrderFormat'
 import LineProductPicker from '../LineProductPicker'
 
 // Every unmatched line on a Channel Order still under review, across
@@ -37,7 +38,7 @@ export default async function UnmatchedLinesPage()
                   <td>{line.description || '—'}</td>
                   <td>
                     <Link href={`/channel-orders/${line.ChannelOrder.id}`}>{channelLabel( line.ChannelOrder.channel )} #{line.ChannelOrder.externalOrderId}</Link>
-                    <Typography variant='body2' color='text.secondary'>{buyerLabel( line.ChannelOrder )}</Typography>
+                    <NameLines {...buyerNames( line.ChannelOrder )} dense />
                   </td>
                   <td>{line.quantity ?? '—'}</td>
                   <td>{money( line.unitPrice )}</td>

@@ -35,12 +35,14 @@ import {
 import { combineOrders, deleteOrders } from '@/db/actions/order'
 import { announceNavCountsChanged } from '@/hooks/useNavCounts'
 import { useTableViewState } from '@/hooks/useTableViewState'
+import CarrierIcon from '@/components/CarrierIcon'
 import CustomerName from '@/components/CustomerName'
 import { customerContactName, customerDisplayName, customerFullName } from '@/utils/customerName'
 import { multiFieldFuzzyFilter } from '@/utils/multiFieldFuzzyFilter'
 import tableStyles from '@core/styles/table.module.css'
 import { useConfirm } from '@/contexts/confirmContext'
-import { channelLabel, shipDateText } from '../channel-orders/channelOrderFormat'
+import ChannelOrderRef from '../channel-orders/ChannelOrderRef'
+import { channelLabel, channelOrderText, shipDateText } from '../channel-orders/channelOrderFormat'
 
 // An Order's status is its fulfillment (utils/shipments.js's
 // orderFulfillment()), least to most along - 'open' is none yet
@@ -67,11 +69,13 @@ const DEFAULT_VIEW = {
   filters: {status: '', channel: ''},
 }
 
-// A customer's two names are matched separately - see multiFieldFuzzyFilter()
+// A customer's two names, and each source, are matched separately - see multiFieldFuzzyFilter()
 const fuzzyFilter = (row, columnId, value, addMeta) => {
   const itemRank = 'customer' === columnId
     ? multiFieldFuzzyFilter( [customerDisplayName( row.original.Customer ), customerContactName( row.original.Customer )], value )
-    : rankItem( row.getValue( columnId ), value )
+    : 'source' === columnId
+      ? multiFieldFuzzyFilter( row.original.ChannelOrders.length ? row.original.ChannelOrders.map( channelOrderText ) : ['Direct'], value )
+      : rankItem( row.getValue( columnId ), value )
 
   addMeta( {itemRank} )
 
@@ -195,18 +199,17 @@ export default function OrdersListTable( {orderData} )
         header: 'Customer',
         cell: ({ row }) => <CustomerName customer={row.original.Customer} />
       } ),
-      columnHelper.accessor( o => o.ChannelOrders.map( c => `${channelLabel( c.channel )} #${c.externalOrderId}` ).join( ' ' ), {
+      columnHelper.accessor( o => o.ChannelOrders.map( channelOrderText ).join( ' ' ) || 'Direct', {
         id: 'source',
         header: 'Source',
+        sortingFn: 'alphanumeric',
         cell: ({ row }) => row.original.ChannelOrders.length
           ? (
-            <div className='flex flex-col'>
-              {row.original.ChannelOrders.map( c => (
-                <Typography key={c.id}>{channelLabel( c.channel )} #{c.externalOrderId}</Typography>
-              ) )}
+            <div className='flex flex-col gap-1'>
+              {row.original.ChannelOrders.map( c => <ChannelOrderRef key={c.id} order={c} /> )}
             </div>
           )
-          : <Typography color='text.secondary'>Direct</Typography>
+          : <Typography className='font-medium' color='text.primary'>Direct</Typography>
       } ),
       columnHelper.accessor( 'unitCount', {
         header: 'Items',
@@ -221,19 +224,17 @@ export default function OrdersListTable( {orderData} )
         cell: ({ row }) => {
           const o = row.original
           const marker = ORIGIN_MARKERS[o.shipDateOrigin]
-          const via = [...new Set( o.ChannelOrders.map( c => c.shippingMethod ).filter( Boolean ) )].join( ', ' )
+          const methods = [...new Set( o.ChannelOrders.map( c => c.shippingMethod ).filter( Boolean ) )]
 
           return (
-            <div className='flex flex-col'>
-              <div className='flex items-center gap-2'>
-                <Typography className='whitespace-nowrap' color={o.shipDateOrigin === 'default' ? 'text.secondary' : undefined}>{shipDateText( o.shipDate )}</Typography>
-                {marker && (
-                  <Tooltip title={marker.label}>
-                    <i className={classnames( marker.icon, marker.className, 'text-lg' )} role='img' aria-label={marker.label} />
-                  </Tooltip>
-                )}
-              </div>
-              {via && <Typography variant='body2' color='text.secondary'>{via}</Typography>}
+            <div className='flex items-center gap-2'>
+              <Typography className='whitespace-nowrap' color={o.shipDateOrigin === 'default' ? 'text.secondary' : undefined}>{shipDateText( o.shipDate )}</Typography>
+              {marker && (
+                <Tooltip title={marker.label}>
+                  <i className={classnames( marker.icon, marker.className, 'text-lg' )} role='img' aria-label={marker.label} />
+                </Tooltip>
+              )}
+              {methods.map( m => <CarrierIcon key={m} method={m} /> )}
             </div>
           )
         }

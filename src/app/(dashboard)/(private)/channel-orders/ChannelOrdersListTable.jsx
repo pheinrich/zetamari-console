@@ -28,11 +28,15 @@ import {
   getPaginationRowModel,
 } from '@tanstack/react-table'
 
+import CarrierIcon from '@/components/CarrierIcon'
+import { NameLines } from '@/components/CustomerName'
 import { useTableViewState } from '@/hooks/useTableViewState'
 import tableStyles from '@core/styles/table.module.css'
+import { multiFieldFuzzyFilter } from '@/utils/multiFieldFuzzyFilter'
 import { channelOrderShipDate } from '@/utils/shipDate'
 import AliasesDialog from './AliasesDialog'
-import { ORDER_STATUS_COLORS, buyerLabel, channelLabel, money, orderAmount } from './channelOrderFormat'
+import ChannelOrderRef from './ChannelOrderRef'
+import { ORDER_STATUS_COLORS, buyerNames, channelLabel, channelOrderText, money, orderAmount } from './channelOrderFormat'
 
 // Defaults to the review queue - orders still 'new'.
 const DEFAULT_VIEW = {
@@ -42,8 +46,18 @@ const DEFAULT_VIEW = {
   filters: {status: 'new', channel: ''},
 }
 
+// Columns made of two values need a real substring of one (or, for the
+// order, of both joined), not letters scattered across them - see
+// multiFieldFuzzyFilter()
+const SEARCH_FIELDS = {
+  order: o => [channelOrderText( o )],
+  buyer: o => Object.values( buyerNames( o ) ),
+}
+
 const fuzzyFilter = (row, columnId, value, addMeta) => {
-  const itemRank = rankItem( row.getValue( columnId ), value )
+  const itemRank = SEARCH_FIELDS[columnId]
+    ? multiFieldFuzzyFilter( SEARCH_FIELDS[columnId]( row.original ), value )
+    : rankItem( row.getValue( columnId ), value )
 
   addMeta( {itemRank} )
 
@@ -71,22 +85,20 @@ export default function ChannelOrdersListTable( {orderData, etsy, etsyOutcome} )
 
   const columns = useMemo(
     () => [
-      columnHelper.accessor( o => channelLabel( o.channel ), {
-        id: 'channel',
-        header: 'Channel',
-        cell: ({ getValue }) => <Typography>{getValue()}</Typography>
-      } ),
-      columnHelper.accessor( 'externalOrderId', {
+      columnHelper.accessor( channelOrderText, {
+        id: 'order',
         header: 'Order',
-        cell: ({ row }) => <Link href={`/channel-orders/${row.original.id}`}>#{row.original.externalOrderId}</Link>
+        sortingFn: 'alphanumeric',
+        cell: ({ row }) => <ChannelOrderRef order={row.original} href={`/channel-orders/${row.original.id}`} />
       } ),
       columnHelper.accessor( 'orderedOn', {
         header: 'Ordered',
+        sortDescFirst: true,   // as by default, so the first click reverses it
         cell: ({ getValue }) => <Typography>{getValue() || '—'}</Typography>
       } ),
 
       // The channel's requested date, else the 3-business-day default (in
-      // grey), with how it ships beneath when the channel said
+      // grey), then its carrier's icon when the channel said how it ships
       columnHelper.accessor( o => channelOrderShipDate( o ).date ?? '', {
         id: 'shipBy',
         header: 'Ship by',
@@ -94,17 +106,17 @@ export default function ChannelOrdersListTable( {orderData, etsy, etsyOutcome} )
           const {date, origin} = channelOrderShipDate( row.original )
 
           return (
-            <div className='flex flex-col'>
+            <div className='flex items-center gap-2'>
               <Typography color={origin === 'default' ? 'text.secondary' : undefined}>{date || '—'}</Typography>
-              {row.original.shippingMethod && <Typography variant='body2' color='text.secondary'>{row.original.shippingMethod}</Typography>}
+              <CarrierIcon method={row.original.shippingMethod} />
             </div>
           )
         }
       } ),
-      columnHelper.accessor( o => buyerLabel( o ), {
+      columnHelper.accessor( o => Object.values( buyerNames( o ) ).filter( Boolean ).join( ' ' ), {
         id: 'buyer',
         header: 'Buyer',
-        cell: ({ getValue }) => <Typography>{getValue()}</Typography>
+        cell: ({ row }) => <NameLines {...buyerNames( row.original )} />
       } ),
       columnHelper.accessor( 'lineCount', {
         header: 'Lines',
@@ -142,7 +154,9 @@ export default function ChannelOrdersListTable( {orderData, etsy, etsyOutcome} )
     data: filteredData,
     columns,
     filterFns: { fuzzy: fuzzyFilter },
-    state: { sorting: view.sorting, pagination: view.pagination, globalFilter: view.globalFilter },
+
+    // Clearing a column's sort goes back to the default one, not to none
+    state: { sorting: view.sorting.length ? view.sorting : DEFAULT_VIEW.sorting, pagination: view.pagination, globalFilter: view.globalFilter },
     globalFilterFn: fuzzyFilter,
     onSortingChange,
     onPaginationChange,

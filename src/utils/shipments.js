@@ -7,6 +7,15 @@ export const TRANSPORT_MODES = ['carrier pickup', 'drop-off', 'will call', 'deli
 // tracking number.
 export const CARRIER_MODES = new Set( ['carrier pickup', 'drop-off'] )
 
+const CARRIER = /^(USPS|UPS|FedEx|DHL)\b/i
+
+// The carrier a channel's shipping method starts with ("UPS" of "UPS
+// Ground (2-7 days)"), as written there; null if it names none of these.
+export function carrierOf( method )
+{
+  return method?.trim().match( CARRIER )?.[1] ?? null
+}
+
 export const TRANSPORT_MODE_LABELS = {
   'carrier pickup': 'Carrier pickup',
   'drop-off': 'Drop-off',

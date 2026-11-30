@@ -25,9 +25,19 @@ export function money( value )
   return Number( value ).toLocaleString( 'en-US', {style: 'currency', currency: 'USD'} )
 }
 
-export function buyerLabel( order )
+// "Faire #NMZZCY8JX2" - what ChannelOrderRef shows, for sorting and search
+export function channelOrderText( order )
 {
-  return [order.buyerCompany, order.buyerName].filter( Boolean ).join( ' — ' ) || '—'
+  return `${channelLabel( order.channel )} #${order.externalOrderId}`
+}
+
+// A buyer as NameLines (components/CustomerName.jsx) shows a customer:
+// {name, contact} - their company with their name beneath, else their name
+export function buyerNames( order )
+{
+  const company = order.buyerCompany?.trim(), person = order.buyerName?.trim()
+
+  return {name: company || person || '—', contact: (company && person) || null}
 }
 
 // 'YYYY-MM-DD' -> "Wed, Nov 26, 2026"

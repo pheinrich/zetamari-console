@@ -8,11 +8,12 @@ import CardContent from '@mui/material/CardContent'
 import Chip from '@mui/material/Chip'
 import Typography from '@mui/material/Typography'
 
+import { NameLines } from '@/components/CustomerName'
 import { readChannelOrder, readLiveClassOptions, readProductOptions } from '@/db/actions/channelOrder'
 import tableStyles from '@core/styles/table.module.css'
 import InboundEmailActions from '../../channel-emails/InboundEmailActions'
 import {
-  EMAIL_KIND_LABELS, EMAIL_STATUS_COLORS, ORDER_STATUS_COLORS, buyerLabel, channelLabel, dateTime, money, shipDateText,
+  EMAIL_KIND_LABELS, EMAIL_STATUS_COLORS, ORDER_STATUS_COLORS, buyerNames, channelLabel, dateTime, money, shipDateText,
 } from '../channelOrderFormat'
 import LineClassPicker from '../LineClassPicker'
 import LineProductPicker from '../LineProductPicker'
@@ -57,7 +58,7 @@ export default async function ChannelOrderPage( {params} )
           <CardContent className='flex flex-wrap items-center justify-between gap-6'>
             <div className='flex flex-col gap-1'>
               <Typography variant='h4'>{channelLabel( order.channel )} #{order.externalOrderId}</Typography>
-              <Typography color='text.secondary'>{buyerLabel( order )}</Typography>
+              <NameLines {...buyerNames( order )} />
             </div>
             <div className='flex flex-wrap items-center gap-4'>
               <Chip variant='tonal' color={ORDER_STATUS_COLORS[order.status]} label={order.status} />
