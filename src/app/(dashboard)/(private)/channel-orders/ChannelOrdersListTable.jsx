@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -31,6 +31,7 @@ import {
 import { useTableViewState } from '@/hooks/useTableViewState'
 import tableStyles from '@core/styles/table.module.css'
 import { channelOrderShipDate } from '@/utils/shipDate'
+import AliasesDialog from './AliasesDialog'
 import { ORDER_STATUS_COLORS, buyerLabel, channelLabel, money, orderAmount } from './channelOrderFormat'
 
 // Defaults to the review queue - orders still 'new'.
@@ -57,6 +58,7 @@ export default function ChannelOrdersListTable( {orderData, etsy, etsyOutcome} )
   const unmatchedCount = orderData.filter( o => o.status === 'new' ).reduce( (n, o) => n + o.lineCount - o.matchedCount, 0 )
 
   const router = useRouter()
+  const [aliasesOpen, setAliasesOpen] = useState( false )
   const { view, updateView, onSortingChange, onPaginationChange } = useTableViewState( 'channelOrders', DEFAULT_VIEW )
 
   const filters = {...DEFAULT_VIEW.filters, ...view.filters}
@@ -163,6 +165,9 @@ export default function ChannelOrdersListTable( {orderData, etsy, etsyOutcome} )
                 {unmatchedCount} unmatched line{unmatchedCount === 1 ? '' : 's'}
               </Button>
             )}
+            <Button variant='outlined' color='secondary' onClick={() => setAliasesOpen( true )} startIcon={<i className='ri-price-tag-3-line' />}>
+              SKU Aliases
+            </Button>
             <EtsyConnection etsy={etsy} />
           </div>
         )}
@@ -271,6 +276,7 @@ export default function ChannelOrdersListTable( {orderData, etsy, etsyOutcome} )
         onPageChange={(_, page) => table.setPageIndex( page )}
         onRowsPerPageChange={e => table.setPageSize( Number( e.target.value ) )}
       />
+      <AliasesDialog open={aliasesOpen} onClose={() => setAliasesOpen( false )} />
     </Card>
   )
 }
