@@ -29,7 +29,7 @@ import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 
 import { createBasicEvent, updateBasicEvent, deleteBasicEvent } from '@/db/actions/basicEvent'
-import { customerDisplayName } from '../customers/customerFormat'
+import { personDisplayName } from '@/utils/customerName'
 import AppFullCalendar from '@/libs/styles/AppFullCalendar'
 import AppReactDatepicker from '@/libs/styles/AppReactDatepicker'
 import EventCalendarSidebar from './EventCalendarSidebar'
@@ -346,7 +346,7 @@ export default function EventCalendar( {basicEvents, personOptions} )
                 multiple
                 options={personOptions}
                 value={draft.participants}
-                getOptionLabel={option => customerDisplayName( option )}
+                getOptionLabel={option => personDisplayName( option )}
                 getOptionKey={option => option.id}
                 isOptionEqualToValue={(option, value) => option.id === value.id}
                 onChange={(e, value) => updateDraft( {participants: value} )}

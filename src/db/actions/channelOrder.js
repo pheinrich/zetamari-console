@@ -21,6 +21,7 @@ import { etsyConnection } from '@/libs/channelOrders/etsyApi'
 import { matchOpenLinesWithSku, rememberAlias } from '@/libs/channelOrders/matching'
 import { deleteInboundEmail as deleteEmail, processInboundEmail, refreshChannelOrderFromApi, undoInboundEmail as undoProcessing } from '@/libs/channelOrders/ingest'
 import { auth } from '@/lib/auth'
+import { customerFullName } from '@/utils/customerName'
 
 // Review of order intake - Channel Orders staged from sales-channel
 // emails, and the Inbound Emails they came from (CONTEXT.md's Order
@@ -223,7 +224,7 @@ export async function searchCustomers( text )
 
   return people.map( p => ({
     id: p.id,
-    label: [[p.firstName, p.lastName].filter( Boolean ).join( ' ' ), p.company].filter( Boolean ).join( ' — ' ) || p.email || `Person #${p.id}`,
+    label: customerFullName( p ),
     email: p.email,
   }) )
 }

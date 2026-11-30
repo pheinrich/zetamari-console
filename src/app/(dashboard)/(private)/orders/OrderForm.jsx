@@ -22,7 +22,7 @@ import Autocomplete from '@mui/material/Autocomplete'
 
 import { useFormSubmit } from '@/utils/formSubmitHook'
 import { createOrder } from '@/db/actions/order'
-import { customerDisplayName } from '../customers/customerFormat'
+import { customerFullName } from '@/utils/customerName'
 import DateField from '@/components/DateField'
 import tableStyles from '@core/styles/table.module.css'
 import { AddLineRow, ProductCell, QuantitySpinner } from './[id]/OrderLinesTable'
@@ -124,7 +124,7 @@ export default function OrderForm( {customerOptions, productOptions} )
                   <Autocomplete
                     options={customerOptions}
                     value={customer}
-                    getOptionLabel={option => customerDisplayName( option )}
+                    getOptionLabel={option => customerFullName( option )}
                     getOptionKey={option => option.id}
                     isOptionEqualToValue={(option, value) => option.id === value.id}
                     onChange={(e, value) => setCustomer( value )}

@@ -11,7 +11,8 @@ import Typography from '@mui/material/Typography'
 import { readCustomer, readCustomerOrders } from '@/db/actions/person'
 import { readEvents } from '@/db/actions/event'
 import { isApronEligible, isDiscountEligible } from '@/libs/customerLoyalty'
-import { customerDisplayName, emailMarketingLabel } from '../customerFormat'
+import { customerContactName, customerDisplayName } from '@/utils/customerName'
+import { emailMarketingLabel } from '../customerFormat'
 import CustomAvatar from '@core/components/mui/Avatar'
 import CustomerDetailActions from './CustomerDetailActions'
 import CustomerSourceEditor from './CustomerSourceEditor'
@@ -51,6 +52,7 @@ export default async function CustomerPage( {params} )
                 </CustomAvatar>
                 <div className='flex flex-col gap-1'>
                   <Typography variant='h4'>{customerDisplayName( customer )}</Typography>
+                  {customerContactName( customer ) && <Typography>{customerContactName( customer )}</Typography>}
                   {customer.email && <Typography color='text.secondary'>{customer.email}</Typography>}
                 </div>
               </div>

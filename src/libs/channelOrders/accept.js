@@ -16,6 +16,7 @@ import Shipment from '@/db/models/Shipment'
 import sequelize from '@/db/sequelize'
 import { classSeat } from '@/libs/channelOrders/classSeats'
 import { saveOwnedAddress } from '@/libs/addresses'
+import { customerFullName } from '@/utils/customerName'
 import { parseRequestedDate } from '@/utils/shipDate'
 
 // Accepting a reviewed Channel Order into an Order - see CONTEXT.md's
@@ -58,8 +59,7 @@ export const makesPieces = product => product && (product.type === null || produ
 // Strong matches are preselected; weaker ones are only offered.
 const STRONG = new Set( ['buyer ID', 'email', 'channel'] )
 
-const personLabel = p => [[p.firstName, p.lastName].filter( Boolean ).join( ' ' ), p.company].filter( Boolean ).join( ' — ' ) || p.email || `Person #${p.id}`
-const personOption = (p, reason) => ({id: p.id, label: personLabel( p ), email: p.email, reason})
+const personOption = (p, reason) => ({id: p.id, label: customerFullName( p ), email: p.email, reason})
 
 function splitName( name )
 {

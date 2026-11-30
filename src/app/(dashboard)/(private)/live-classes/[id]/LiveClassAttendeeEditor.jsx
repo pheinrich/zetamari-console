@@ -21,7 +21,7 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 
 import { addLiveClassAttendee, removeLiveClassAttendee, setLiveClassAttendeeCustomer, updateLiveClassAttendee } from '@/db/actions/liveClass'
-import { customerDisplayName } from '../../customers/customerFormat'
+import { customerFullName, personDisplayName } from '@/utils/customerName'
 import tableStyles from '@core/styles/table.module.css'
 import { useConfirm } from '@/contexts/confirmContext'
 import DateField from '@/components/DateField'
@@ -230,7 +230,7 @@ export default function LiveClassAttendeeEditor( {liveClassId, attendees, custom
                   <div className='flex flex-col'>
                     {attendee.Customer ? (
                       <Link href={`/customers/${attendee.Customer.id}`}>
-                        {[attendee.firstName, attendee.lastName].filter( Boolean ).join( ' ' ) || customerDisplayName( attendee.Customer )}
+                        {[attendee.firstName, attendee.lastName].filter( Boolean ).join( ' ' ) || personDisplayName( attendee.Customer )}
                       </Link>
                     ) : (
                       <Typography>{[attendee.firstName, attendee.lastName].filter( Boolean ).join( ' ' ) || '—'}</Typography>
@@ -305,7 +305,7 @@ export default function LiveClassAttendeeEditor( {liveClassId, attendees, custom
           className='min-is-[240px]'
           options={customerOptions}
           value={customer}
-          getOptionLabel={option => customerDisplayName( option )}
+          getOptionLabel={option => customerFullName( option )}
 
           // Without this, MUI keys each dropdown option by
           // getOptionLabel(option) (see useAutocomplete.js) - fine for
@@ -357,14 +357,14 @@ export default function LiveClassAttendeeEditor( {liveClassId, attendees, custom
               options={[NEW_CUSTOMER, ...customerOptions]}
               value={whoCustomer}
               onChange={(e, value) => chooseWhoCustomer( value )}
-              getOptionLabel={o => o.id === 'new' ? o.label : customerDisplayName( o )}
+              getOptionLabel={o => o.id === 'new' ? o.label : customerFullName( o )}
               getOptionKey={o => o.id}
               isOptionEqualToValue={(o, v) => o.id === v.id}
               renderOption={({key, ...props}, o) => (
                 <li key={key} {...props}>
                   {o.id === 'new'
                     ? <span className='flex items-center gap-2 text-primary'><i className='ri-user-add-line' />{o.label}</span>
-                    : <div className='flex flex-col'><span>{customerDisplayName( o )}</span>{o.email && <small className='text-textSecondary'>{o.email}</small>}</div>}
+                    : <div className='flex flex-col'><span>{customerFullName( o )}</span>{o.email && <small className='text-textSecondary'>{o.email}</small>}</div>}
                 </li>
               )}
               renderInput={params => <TextField {...params} label='Customer' placeholder='Not linked - search customers' />}

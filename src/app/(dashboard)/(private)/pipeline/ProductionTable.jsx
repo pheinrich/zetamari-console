@@ -34,7 +34,8 @@ import { advancePieces, revertPieces } from '@/db/actions/piece'
 import { useTableViewState } from '@/hooks/useTableViewState'
 import StepperWrapper from '@core/styles/stepper'
 import StepperCustomDot from '@components/stepper-dot'
-import { customerDisplayName } from '../customers/customerFormat'
+import CustomerName from '@/components/CustomerName'
+import { customerFullName } from '@/utils/customerName'
 import tableStyles from './ProductionTable.module.css'
 import DateField from '@/components/DateField'
 
@@ -172,8 +173,7 @@ export default function ProductionTable( {pieces} )
         const haystack = [
           piece.Product?.name,
           piece.Product?.sku,
-          customerDisplayName( order.Customer ),
-          order.Customer?.company,
+          customerFullName( order.Customer ),
         ].filter( Boolean ).join( ' ' )
 
         if( !rankItem( haystack, search ).passed )
@@ -432,7 +432,7 @@ export default function ProductionTable( {pieces} )
                         <Link href={`/orders/${piece.Order?.id}`}>#{piece.Order?.id}</Link>
                       </td>
                       <td>
-                        <Typography variant='body2' noWrap>{customerDisplayName( piece.Order?.Customer )}</Typography>
+                        <CustomerName customer={piece.Order?.Customer} variant='body2' noWrap />
                       </td>
                       <td>
                         <DateCell date={piece.Order?.GroutingDay?.date} origin={piece.Order?.GroutingDay?.origin} />

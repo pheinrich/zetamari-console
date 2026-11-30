@@ -28,7 +28,7 @@ import {
 } from '@tanstack/react-table'
 
 import { deleteUser } from '@/db/actions/person'
-import { customerDisplayName } from '../customers/customerFormat'
+import { personDisplayName } from '@/utils/customerName'
 import { useTableViewState } from '@/hooks/useTableViewState'
 import CustomAvatar from '@core/components/mui/Avatar'
 import tableStyles from '@core/styles/table.module.css'
@@ -67,7 +67,7 @@ export default function UsersListTable( {userData} )
 
   async function handleDelete( user )
   {
-    if( !await confirm( `Delete ${customerDisplayName( user )}? This cannot be undone.`, {confirmText: 'Delete', destructive: true} ) )
+    if( !await confirm( `Delete ${personDisplayName( user )}? This cannot be undone.`, {confirmText: 'Delete', destructive: true} ) )
       return
 
     startTransition( async () => {
@@ -86,17 +86,17 @@ export default function UsersListTable( {userData} )
 
   const columns = useMemo(
     () => [
-      columnHelper.accessor( row => customerDisplayName( row ), {
+      columnHelper.accessor( row => personDisplayName( row ), {
         id: 'name',
         header: 'User',
         cell: ({ row }) => (
           <div className='flex items-center gap-4'>
             <CustomAvatar skin='light' color='primary' size={38}>
-              {initials( customerDisplayName( row.original ) )}
+              {initials( personDisplayName( row.original ) )}
             </CustomAvatar>
             <div className='flex flex-col'>
               <Typography component={Link} href={`/users/${row.original.id}`} className='font-medium' color='text.primary'>
-                {customerDisplayName( row.original )}
+                {personDisplayName( row.original )}
               </Typography>
               <Typography variant='body2'>{row.original.email}</Typography>
             </div>

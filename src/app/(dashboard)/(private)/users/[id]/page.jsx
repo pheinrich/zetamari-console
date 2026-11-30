@@ -7,7 +7,7 @@ import Chip from '@mui/material/Chip'
 import Typography from '@mui/material/Typography'
 
 import { readUser } from '@/db/actions/person'
-import { customerDisplayName } from '../../customers/customerFormat'
+import { personDisplayName } from '@/utils/customerName'
 import CustomAvatar from '@core/components/mui/Avatar'
 import UserDetailActions from './UserDetailActions'
 
@@ -29,7 +29,7 @@ export default async function UserPage( {params} )
   if( !user )
     return notFound()
 
-  const name = customerDisplayName( user )
+  const name = personDisplayName( user )
 
   return (
     <>

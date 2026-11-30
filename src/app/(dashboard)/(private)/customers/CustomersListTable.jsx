@@ -28,7 +28,7 @@ import {
 } from '@tanstack/react-table'
 
 import CustomerTableFilters from './CustomerTableFilters'
-import { customerDisplayName } from './customerFormat'
+import { customerContactName, customerDisplayName, customerFullName, personName } from '@/utils/customerName'
 import { deleteCustomer } from '@/db/actions/person'
 import { useTableViewState } from '@/hooks/useTableViewState'
 import { multiFieldFuzzyFilter } from '@/utils/multiFieldFuzzyFilter'
@@ -61,7 +61,7 @@ const fuzzyFilter = (row, columnId, value, addMeta) => {
 
   const itemRank = 'name' === columnId
     ? multiFieldFuzzyFilter( [
-      customerDisplayName( c ), c.email, c.phone, c.company,
+      personName( c ), c.email, c.phone, c.company,
       c.Address?.street1, c.Address?.street2, c.Address?.city, c.Address?.state, c.Address?.postalCode, c.Address?.country,
     ], value )
     : rankItem( row.getValue( columnId ), value )
@@ -100,7 +100,7 @@ export default function CustomersListTable( {customerData} )
 
   async function handleDelete( customer )
   {
-    if( !await confirm( `Delete ${customerDisplayName( customer )}? This also removes their sources and class attendance history.`, {confirmText: 'Delete', destructive: true} ) )
+    if( !await confirm( `Delete ${customerFullName( customer )}? This also removes their sources and class attendance history.`, {confirmText: 'Delete', destructive: true} ) )
       return
 
     startTransition( async () => {
@@ -119,7 +119,8 @@ export default function CustomersListTable( {customerData} )
 
   const columns = useMemo(
     () => [
-      columnHelper.accessor( 'name', {
+      columnHelper.accessor( c => customerFullName( c ), {
+        id: 'name',
         header: 'Customer',
         cell: ({ row }) => (
           <div className='flex items-center gap-4'>
@@ -130,6 +131,7 @@ export default function CustomersListTable( {customerData} )
               <Typography component={Link} href={`/customers/${row.original.id}`} className='font-medium' color='text.primary'>
                 {customerDisplayName( row.original )}
               </Typography>
+              {customerContactName( row.original ) && <Typography variant='body2'>{customerContactName( row.original )}</Typography>}
               {row.original.email && <Typography variant='body2'>{row.original.email}</Typography>}
             </div>
           </div>

@@ -22,7 +22,9 @@ import {
 import { useTableViewState } from '@/hooks/useTableViewState'
 import tableStyles from '@core/styles/table.module.css'
 import { SHIPMENT_STEPS, STEP_COLORS, TRANSPORT_MODES, TRANSPORT_MODE_LABELS } from '@/utils/shipments'
-import { customerDisplayName } from '../customers/customerFormat'
+import CustomerName from '@/components/CustomerName'
+import { customerContactName, customerDisplayName, customerFullName } from '@/utils/customerName'
+import { multiFieldFuzzyFilter } from '@/utils/multiFieldFuzzyFilter'
 
 const STEPS = [...SHIPMENT_STEPS.map( s => s.step ), 'Done']
 
@@ -33,8 +35,11 @@ const DEFAULT_VIEW = {
   filters: {step: 'open', mode: ''},
 }
 
+// A customer's two names are matched separately - see multiFieldFuzzyFilter()
 const fuzzyFilter = (row, columnId, value, addMeta) => {
-  const itemRank = rankItem( row.getValue( columnId ), value )
+  const itemRank = 'customer' === columnId
+    ? multiFieldFuzzyFilter( [customerDisplayName( row.original.Order?.Customer ), customerContactName( row.original.Order?.Customer )], value )
+    : rankItem( row.getValue( columnId ), value )
 
   addMeta( {itemRank} )
 
@@ -71,10 +76,10 @@ export default function ShipmentsListTable( {shipments} )
         header: 'Order',
         cell: ({row}) => <Link href={`/orders/${row.original.orderId}#shipment-${row.original.id}`}>#{row.original.orderId}</Link>,
       } ),
-      columnHelper.accessor( s => customerDisplayName( s.Order?.Customer ) ?? '', {
+      columnHelper.accessor( s => customerFullName( s.Order?.Customer ), {
         id: 'customer',
         header: 'Customer',
-        cell: ({getValue}) => <Typography noWrap>{getValue() || '—'}</Typography>,
+        cell: ({row}) => <CustomerName customer={row.original.Order?.Customer} noWrap />,
       } ),
       columnHelper.accessor( s => STEPS.indexOf( s.step ), {
         id: 'step',

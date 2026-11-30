@@ -9,7 +9,7 @@ import Chip from '@mui/material/Chip'
 import Typography from '@mui/material/Typography'
 
 import { readOrder, readOrderProductOptions } from '@/db/actions/order'
-import { customerDisplayName } from '../../customers/customerFormat'
+import { customerFullName } from '@/utils/customerName'
 import { channelLabel, shipDateText } from '../../channel-orders/channelOrderFormat'
 import OrderDetailActions from './OrderDetailActions'
 import OrderLinesTable from './OrderLinesTable'
@@ -40,7 +40,7 @@ export default async function OrderPage( {params} )
           <CardContent className='flex flex-wrap items-center justify-between gap-6'>
             <div className='flex flex-col gap-1'>
               <Typography variant='h4'>Order #{order.id}</Typography>
-              <Typography color='text.secondary'>{customerDisplayName( order.Customer )}</Typography>
+              <Typography color='text.secondary'>{customerFullName( order.Customer )}</Typography>
               {order.ChannelOrders.map( c => (
                 <Link key={c.id} href={`/channel-orders/${c.id}`}>
                   From {channelLabel( c.channel )} #{c.externalOrderId}

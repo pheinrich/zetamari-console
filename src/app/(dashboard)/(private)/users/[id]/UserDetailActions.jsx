@@ -8,7 +8,7 @@ import { toast } from 'react-toastify'
 import Button from '@mui/material/Button'
 
 import { deleteUser } from '@/db/actions/person'
-import { customerDisplayName } from '../../customers/customerFormat'
+import { personDisplayName } from '@/utils/customerName'
 import { useConfirm } from '@/contexts/confirmContext'
 
 export default function UserDetailActions( {user} )
@@ -19,7 +19,7 @@ export default function UserDetailActions( {user} )
 
   async function handleDelete()
   {
-    if( !await confirm( `Delete ${customerDisplayName( user )}? This cannot be undone.`, {confirmText: 'Delete', destructive: true} ) )
+    if( !await confirm( `Delete ${personDisplayName( user )}? This cannot be undone.`, {confirmText: 'Delete', destructive: true} ) )
       return
 
     startTransition( async () => {

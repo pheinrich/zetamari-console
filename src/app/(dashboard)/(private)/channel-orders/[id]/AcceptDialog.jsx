@@ -59,7 +59,7 @@ export default function AcceptDialog( {order, open, onClose} )
 
   const newOption = useMemo( () => preview && ({
     id: 'new',
-    label: `New customer: ${[preview.newCustomer.name, preview.newCustomer.company].filter( Boolean ).join( ' — ' ) || 'from the buyer'}`,
+    label: `New customer: ${[preview.newCustomer.company, preview.newCustomer.name].filter( Boolean ).join( ' — ' ) || 'from the buyer'}`,
     email: preview.newCustomer.email,
   }), [preview] )
 

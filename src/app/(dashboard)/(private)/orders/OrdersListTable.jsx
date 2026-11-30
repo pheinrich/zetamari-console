@@ -13,9 +13,8 @@ import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
 import Chip from '@mui/material/Chip'
 import Divider from '@mui/material/Divider'
-import FormControlLabel from '@mui/material/FormControlLabel'
 import IconButton from '@mui/material/IconButton'
-import Switch from '@mui/material/Switch'
+import MenuItem from '@mui/material/MenuItem'
 import TablePagination from '@mui/material/TablePagination'
 import TextField from '@mui/material/TextField'
 import Tooltip from '@mui/material/Tooltip'
@@ -36,32 +35,54 @@ import {
 import { combineOrders, deleteOrders } from '@/db/actions/order'
 import { announceNavCountsChanged } from '@/hooks/useNavCounts'
 import { useTableViewState } from '@/hooks/useTableViewState'
-import { customerDisplayName } from '../customers/customerFormat'
+import CustomerName from '@/components/CustomerName'
+import { customerContactName, customerDisplayName, customerFullName } from '@/utils/customerName'
+import { multiFieldFuzzyFilter } from '@/utils/multiFieldFuzzyFilter'
 import tableStyles from '@core/styles/table.module.css'
 import { useConfirm } from '@/contexts/confirmContext'
 import { channelLabel, shipDateText } from '../channel-orders/channelOrderFormat'
 
-// The Order's fulfillment (utils/shipments.js's orderFulfillment()), least to most along
-const FULFILLMENT_ORDER = [null, 'in fulfillment', 'partly shipped', 'shipped']
-const FULFILLMENT_LABELS = {'in fulfillment': 'In fulfillment', 'partly shipped': 'Partly shipped', shipped: 'Shipped'}
-const FULFILLMENT_COLORS = {'in fulfillment': 'info', 'partly shipped': 'warning', shipped: 'success'}
+// An Order's status is its fulfillment (utils/shipments.js's
+// orderFulfillment()), least to most along - 'open' is none yet
+const STATUS_ORDER = ['open', 'in fulfillment', 'partly shipped', 'shipped']
+const STATUS_LABELS = {open: 'Open', 'in fulfillment': 'In fulfillment', 'partly shipped': 'Partly shipped', shipped: 'Shipped'}
+const STATUS_COLORS = {open: 'secondary', 'in fulfillment': 'info', 'partly shipped': 'warning', shipped: 'success'}
+
+const orderStatus = order => order.fulfillmentStatus ?? 'open'
+
+// The Channel filter's value for orders from no channel - not a channel
+// name, so it can't collide with one.
+const DIRECT = '!direct'
+
+const matchesChannel = ( order, channel ) =>
+  !channel || (channel === DIRECT ? !order.ChannelOrders.length : order.ChannelOrders.some( c => c.channel === channel ))
+
+// Nothing computes these for now (docs/adr/0008) - hidden until something does
+const HIDDEN_COLUMNS = {projectedCompletionDate: false, groutingDay: false}
 
 const DEFAULT_VIEW = {
   sorting: [{id: 'shipDate', desc: false}],
   pagination: {pageIndex: 0, pageSize: 10},
   globalFilter: '',
-  filters: {atRiskOnly: false},
+  filters: {status: '', channel: ''},
 }
 
+// A customer's two names are matched separately - see multiFieldFuzzyFilter()
 const fuzzyFilter = (row, columnId, value, addMeta) => {
-  const itemRank = rankItem( row.getValue( columnId ), value )
+  const itemRank = 'customer' === columnId
+    ? multiFieldFuzzyFilter( [customerDisplayName( row.original.Customer ), customerContactName( row.original.Customer )], value )
+    : rankItem( row.getValue( columnId ), value )
 
   addMeta( {itemRank} )
 
   return itemRank.passed
 }
 
-const ORIGIN_LABELS = {explicit: 'Explicit', computed: 'Computed', default: 'Default'}
+// Same markers as the Pipeline page's; a default date is just greyed
+const ORIGIN_MARKERS = {
+  explicit: {icon: 'ri-checkbox-circle-fill', className: 'text-success', label: 'Committed'},
+  computed: {icon: 'ri-time-line', className: 'text-textSecondary', label: 'Projected'},
+}
 
 const plural = n => `${n} order${n === 1 ? '' : 's'}`
 const withCount = (label, n) => n ? `${label} (${n})` : label
@@ -94,10 +115,11 @@ export default function OrdersListTable( {orderData} )
 
   const filters = {...DEFAULT_VIEW.filters, ...view.filters}
 
+  const channels = useMemo( () => [...new Set( orderData.flatMap( o => o.ChannelOrders.map( c => c.channel ) ) )].sort(), [orderData] )
+
   const filteredData = useMemo(
-    () => filters.atRiskOnly ? orderData.filter( o => o.isAtRisk ) : orderData,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [orderData, filters.atRiskOnly]
+    () => orderData.filter( o => (!filters.status || orderStatus( o ) === filters.status) && matchesChannel( o, filters.channel ) ),
+    [orderData, filters.status, filters.channel]
   )
 
   // Each batch action ends the same way: clear the selection, say what
@@ -167,19 +189,20 @@ export default function OrdersListTable( {orderData} )
         // keeps this keyboard-focusable and openable in a new tab.
         cell: ({ row }) => <Link href={`/orders/${row.original.id}`}>#{row.original.id}</Link>
       } ),
-      columnHelper.accessor( o => customerDisplayName( o.Customer ), {
+
+      columnHelper.accessor( o => customerFullName( o.Customer ), {
         id: 'customer',
         header: 'Customer',
-        cell: ({ row }) => <Typography>{customerDisplayName( row.original.Customer )}</Typography>
+        cell: ({ row }) => <CustomerName customer={row.original.Customer} />
       } ),
       columnHelper.accessor( o => o.ChannelOrders.map( c => `${channelLabel( c.channel )} #${c.externalOrderId}` ).join( ' ' ), {
         id: 'source',
         header: 'Source',
         cell: ({ row }) => row.original.ChannelOrders.length
           ? (
-            <div className='flex flex-col' onClick={e => e.stopPropagation()}>
+            <div className='flex flex-col'>
               {row.original.ChannelOrders.map( c => (
-                <Link key={c.id} href={`/channel-orders/${c.id}`}>{channelLabel( c.channel )} #{c.externalOrderId}</Link>
+                <Typography key={c.id}>{channelLabel( c.channel )} #{c.externalOrderId}</Typography>
               ) )}
             </div>
           )
@@ -197,29 +220,22 @@ export default function OrdersListTable( {orderData} )
         header: 'Ship by',
         cell: ({ row }) => {
           const o = row.original
+          const marker = ORIGIN_MARKERS[o.shipDateOrigin]
           const via = [...new Set( o.ChannelOrders.map( c => c.shippingMethod ).filter( Boolean ) )].join( ', ' )
 
           return (
             <div className='flex flex-col'>
               <div className='flex items-center gap-2'>
                 <Typography className='whitespace-nowrap' color={o.shipDateOrigin === 'default' ? 'text.secondary' : undefined}>{shipDateText( o.shipDate )}</Typography>
-                {ORIGIN_LABELS[o.shipDateOrigin] && <Chip label={ORIGIN_LABELS[o.shipDateOrigin]} variant='tonal' size='small' />}
+                {marker && (
+                  <Tooltip title={marker.label}>
+                    <i className={classnames( marker.icon, marker.className, 'text-lg' )} role='img' aria-label={marker.label} />
+                  </Tooltip>
+                )}
               </div>
               {via && <Typography variant='body2' color='text.secondary'>{via}</Typography>}
             </div>
           )
-        }
-      } ),
-      columnHelper.accessor( o => FULFILLMENT_ORDER.indexOf( o.fulfillmentStatus ?? null ), {
-        id: 'fulfillment',
-        header: 'Shipping',
-        cell: ({ row }) => {
-          const o = row.original
-          const label = FULFILLMENT_LABELS[o.fulfillmentStatus]
-
-          return label
-            ? <Chip size='small' variant='tonal' color={FULFILLMENT_COLORS[o.fulfillmentStatus]} label={o.completedOn ? `${label} ${o.completedOn}` : label} />
-            : <Typography color='text.secondary'>—</Typography>
         }
       } ),
       columnHelper.accessor( 'projectedCompletionDate', {
@@ -231,12 +247,23 @@ export default function OrdersListTable( {orderData} )
         header: 'Grouting Day',
         cell: ({ row }) => <Typography>{row.original.GroutingDay?.date || '—'}</Typography>
       } ),
-      columnHelper.accessor( 'isAtRisk', {
+      columnHelper.accessor( o => STATUS_ORDER.indexOf( orderStatus( o ) ), {
+        id: 'fulfillment',
         header: 'Status',
-        cell: ({ row }) => row.original.isAtRisk
-          ? <Chip label='At Risk' variant='tonal' color='error' size='small' />
-          : null,
-        enableSorting: false
+        enableGlobalFilter: false,   // its value is only a sort position
+        cell: ({ row }) => {
+          const status = orderStatus( row.original )
+          const {completedOn} = row.original
+
+          return (
+            <Chip
+              size='small'
+              variant='tonal'
+              color={STATUS_COLORS[status]}
+              label={completedOn ? `${STATUS_LABELS[status]} ${completedOn}` : STATUS_LABELS[status]}
+            />
+          )
+        }
       } ),
       columnHelper.accessor( 'actions', {
         header: 'Actions',
@@ -264,7 +291,9 @@ export default function OrdersListTable( {orderData} )
     data: filteredData,
     columns,
     filterFns: { fuzzy: fuzzyFilter },
-    state: { sorting: view.sorting, pagination: view.pagination, globalFilter: view.globalFilter, rowSelection },
+
+    // Clearing a column's sort goes back to the default one, not to none
+    state: { sorting: view.sorting.length ? view.sorting : DEFAULT_VIEW.sorting, pagination: view.pagination, globalFilter: view.globalFilter, rowSelection, columnVisibility: HIDDEN_COLUMNS },
     getRowId: row => String( row.id ),
     enableRowSelection: true,
     onRowSelectionChange: setRowSelection,
@@ -296,15 +325,30 @@ export default function OrdersListTable( {orderData} )
             placeholder='Search Orders'
             className='max-sm:is-full'
           />
-          <FormControlLabel
-            control={
-              <Switch
-                checked={filters.atRiskOnly}
-                onChange={e => updateView( {filters: {...filters, atRiskOnly: e.target.checked}} )}
-              />
-            }
-            label='At Risk only'
-          />
+          <TextField
+            select
+            size='small'
+            label='Status'
+            value={filters.status}
+            onChange={e => updateView( {filters: {...filters, status: e.target.value}} )}
+            className='min-is-[140px]'
+          >
+            <MenuItem value=''>All</MenuItem>
+            {STATUS_ORDER.map( s => <MenuItem key={s} value={s}>{STATUS_LABELS[s]}</MenuItem> )}
+          </TextField>
+          <TextField
+            select
+            size='small'
+            label='Channel'
+            value={filters.channel}
+            onChange={e => updateView( {filters: {...filters, channel: e.target.value}} )}
+            className='min-is-[160px]'
+          >
+            <MenuItem value=''>All</MenuItem>
+            <MenuItem value={DIRECT}>Direct</MenuItem>
+            {channels.length > 0 && <Divider />}
+            {channels.map( c => <MenuItem key={c} value={c}>{channelLabel( c )}</MenuItem> )}
+          </TextField>
         </div>
         <div className='flex flex-wrap gap-4 max-sm:is-full'>
           <Tooltip title={combineBlocker ?? 'Merge the selected orders into the oldest'}>

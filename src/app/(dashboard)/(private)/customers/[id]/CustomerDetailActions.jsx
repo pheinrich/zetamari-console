@@ -8,7 +8,7 @@ import { toast } from 'react-toastify'
 import Button from '@mui/material/Button'
 
 import { deleteCustomer } from '@/db/actions/person'
-import { customerDisplayName } from '../customerFormat'
+import { customerFullName } from '@/utils/customerName'
 import { useConfirm } from '@/contexts/confirmContext'
 
 export default function CustomerDetailActions( {customer} )
@@ -19,7 +19,7 @@ export default function CustomerDetailActions( {customer} )
 
   async function handleDelete()
   {
-    if( !await confirm( `Delete ${customerDisplayName( customer )}? This also removes their sources and class attendance history.`, {confirmText: 'Delete', destructive: true} ) )
+    if( !await confirm( `Delete ${customerFullName( customer )}? This also removes their sources and class attendance history.`, {confirmText: 'Delete', destructive: true} ) )
       return
 
     startTransition( async () => {
