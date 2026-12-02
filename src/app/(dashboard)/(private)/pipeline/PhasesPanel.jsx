@@ -10,34 +10,23 @@ import { toast } from 'react-toastify'
 import Button from '@mui/material/Button'
 import Card from '@mui/material/Card'
 import CardContent from '@mui/material/CardContent'
-import CardHeader from '@mui/material/CardHeader'
 import Checkbox from '@mui/material/Checkbox'
 import Chip from '@mui/material/Chip'
-import Divider from '@mui/material/Divider'
-import FormControl from '@mui/material/FormControl'
 import IconButton from '@mui/material/IconButton'
-import InputLabel from '@mui/material/InputLabel'
-import MenuItem from '@mui/material/MenuItem'
-import Select from '@mui/material/Select'
 import Step from '@mui/material/Step'
 import StepConnector from '@mui/material/StepConnector'
 import StepLabel from '@mui/material/StepLabel'
 import Stepper from '@mui/material/Stepper'
-import TextField from '@mui/material/TextField'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { styled } from '@mui/material/styles'
-
-import { rankItem } from '@tanstack/match-sorter-utils'
 
 import { advancePieces, revertPieces } from '@/db/actions/piece'
 import { useTableViewState } from '@/hooks/useTableViewState'
 import StepperWrapper from '@core/styles/stepper'
 import StepperCustomDot from '@components/stepper-dot'
 import CustomerName from '@/components/CustomerName'
-import { customerFullName } from '@/utils/customerName'
-import tableStyles from './ProductionTable.module.css'
-import DateField from '@/components/DateField'
+import tableStyles from './PhasesPanel.module.css'
 
 // CONTEXT.md's Production Phase order - every Piece.phase ENUM value,
 // regardless of whether a given piece's own sequence (kit vs finished,
@@ -49,13 +38,6 @@ const PHASE_ORDER = ['Design', 'CNC', 'Sanding', 'Assembly', 'Gluing', 'Grouting
 
 const DEFAULT_VIEW = {
   activeTab: null, // null = "auto-pick the first non-empty phase" (see activePhase below)
-  globalFilter: '',
-  filters: {
-    orderDateFrom: '', orderDateTo: '',
-    status: 'all',
-    groutingDateFrom: '', groutingDateTo: '',
-    shipDateFrom: '', shipDateTo: '',
-  },
 }
 
 // Matches the wizard-examples/property-listing reference's vertical
@@ -83,20 +65,8 @@ function originMarker( origin )
   return null
 }
 
-function inRange( dateStr, from, to )
-{
-  if( !dateStr )
-    return !from && !to
-
-  if( from && dateStr < from )
-    return false
-  if( to && dateStr > to )
-    return false
-
-  return true
-}
-
-function DateCell( {date, origin} )
+// A date with its origin marker (committed, projected, or the default)
+export function DateCell( {date, origin} )
 {
   const marker = date ? originMarker( origin ) : null
 
@@ -136,60 +106,21 @@ function ActionButton( {icon, color, onClick, disabled, title} )
   )
 }
 
-export default function ProductionTable( {pieces} )
+// The Pipeline page's Phases tab: the Pieces still to ship (already
+// narrowed by the page's search and Ship By filter), by production phase -
+// a phase picked on the left, its Pieces listed on the right to advance
+// or revert, one at a time or selected together.
+export default function PhasesPanel( {pieces} )
 {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [selectedByPhase, setSelectedByPhase] = useState( {} )
   const { view, updateView } = useTableViewState( 'production', DEFAULT_VIEW )
 
-  const filters = {...DEFAULT_VIEW.filters, ...view.filters}
-
-  function updateFilters( partial )
-  {
-    updateView( {filters: {...filters, ...partial}} )
-  }
-
-  const filteredPieces = useMemo( () => {
-    const search = view.globalFilter?.trim()
-
-    return pieces.filter( piece => {
-      const order = piece.Order
-
-      if( 'all' !== filters.status && order.status !== filters.status )
-        return false
-
-      if( !inRange( order.createdOn, filters.orderDateFrom, filters.orderDateTo ) )
-        return false
-
-      if( !inRange( order.GroutingDay?.date ?? null, filters.groutingDateFrom, filters.groutingDateTo ) )
-        return false
-
-      if( !inRange( order.shipDate, filters.shipDateFrom, filters.shipDateTo ) )
-        return false
-
-      if( search )
-      {
-        const haystack = [
-          piece.Product?.name,
-          piece.Product?.sku,
-          customerFullName( order.Customer ),
-        ].filter( Boolean ).join( ' ' )
-
-        if( !rankItem( haystack, search ).passed )
-          return false
-      }
-
-      return true
-    } )
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pieces, view.globalFilter, filters.status, filters.orderDateFrom, filters.orderDateTo,
-      filters.groutingDateFrom, filters.groutingDateTo, filters.shipDateFrom, filters.shipDateTo] )
-
   const piecesByPhase = useMemo( () => {
     const grouped = Object.fromEntries( PHASE_ORDER.map( phase => [phase, []] ) )
 
-    for( const piece of filteredPieces )
+    for( const piece of pieces )
       grouped[piece.phase]?.push( piece )
 
     // Ship-date soonest-first - the point of this screen is "what
@@ -198,7 +129,7 @@ export default function ProductionTable( {pieces} )
       grouped[phase].sort( (a, b) => (a.Order.shipDate ?? '').localeCompare( b.Order.shipDate ?? '' ) )
 
     return grouped
-  }, [filteredPieces] )
+  }, [pieces] )
 
   const activePhase = view.activeTab && PHASE_ORDER.includes( view.activeTab )
     ? view.activeTab
@@ -279,80 +210,6 @@ export default function ProductionTable( {pieces} )
 
   return (
     <Card>
-      <CardHeader title='Pipeline' subheader='Filter and advance Pieces through their production phases' />
-      <CardContent className='flex flex-wrap items-end gap-4'>
-        <TextField
-          size='small'
-          label='Search'
-          placeholder='Product, SKU, customer, company'
-          value={view.globalFilter ?? ''}
-          onChange={e => updateView( {globalFilter: e.target.value} )}
-        />
-        <DateField
-          size='small'
-          label='Order From'
-          clearable
-          slotProps={{inputLabel: {shrink: true}}}
-          value={filters.orderDateFrom}
-          onChange={v => updateFilters( {orderDateFrom: v} )}
-        />
-        <DateField
-          size='small'
-          label='Order To'
-          clearable
-          slotProps={{inputLabel: {shrink: true}}}
-          value={filters.orderDateTo}
-          onChange={v => updateFilters( {orderDateTo: v} )}
-        />
-        <FormControl size='small' className='min-is-[10rem]'>
-          <InputLabel id='production-status-filter'>Status</InputLabel>
-          <Select
-            labelId='production-status-filter'
-            label='Status'
-            value={filters.status}
-            onChange={e => updateFilters( {status: e.target.value} )}
-          >
-            <MenuItem value='all'>All</MenuItem>
-            <MenuItem value='new'>New</MenuItem>
-            <MenuItem value='in-progress'>In Progress</MenuItem>
-            <MenuItem value='ready'>Ready to ship</MenuItem>
-          </Select>
-        </FormControl>
-        <DateField
-          size='small'
-          label='Grouting From'
-          clearable
-          slotProps={{inputLabel: {shrink: true}}}
-          value={filters.groutingDateFrom}
-          onChange={v => updateFilters( {groutingDateFrom: v} )}
-        />
-        <DateField
-          size='small'
-          label='Grouting To'
-          clearable
-          slotProps={{inputLabel: {shrink: true}}}
-          value={filters.groutingDateTo}
-          onChange={v => updateFilters( {groutingDateTo: v} )}
-        />
-        <DateField
-          size='small'
-          label='Ship From'
-          clearable
-          slotProps={{inputLabel: {shrink: true}}}
-          value={filters.shipDateFrom}
-          onChange={v => updateFilters( {shipDateFrom: v} )}
-        />
-        <DateField
-          size='small'
-          label='Ship To'
-          clearable
-          slotProps={{inputLabel: {shrink: true}}}
-          value={filters.shipDateTo}
-          onChange={v => updateFilters( {shipDateTo: v} )}
-        />
-      </CardContent>
-      <Divider />
-
       <div className='flex flex-col lg:flex-row'>
         <CardContent className='max-lg:border-be lg:border-ie lg:min-is-[220px]'>
           <StepperWrapper className='bs-full'>

@@ -432,3 +432,71 @@ export async function readOrders()
     } )
   } )
 }
+
+// Every Order not yet fully shipped, for the Pipeline page: its customer,
+// ship-by date, and what's still to ship of each product - its quantity
+// less what handed-off Shipments carried (an Order with nothing left, or
+// no products, isn't listed). -> {orders: [{id, createdOn, Customer,
+// shipDate, shipDateOrigin, fulfillmentStatus, lines: [{productId,
+// quantity}]}], products: {id: {id, sku, name, type, units}}}
+export async function readPipelineOrders()
+{
+  const session = await auth()
+
+  if( !session )
+    unauthorized()
+
+  await sequelize.sync()
+
+  const orders = await Order.findAll( {include: {model: Person, as: 'Customer'}, order: [['id', 'ASC']]} )
+
+  if( !orders.length )
+    return {orders: [], products: {}}
+
+  const fulfillments = await fulfillmentByOrderId( orders.map( o => o.id ) )
+  const result = []
+
+  for( const o of orders )
+  {
+    const {lines, shipments, fulfillment} = fulfillments[o.id]
+
+    if( fulfillment.status === 'shipped' )
+      continue
+
+    const shipped = {}
+
+    for( const s of shipments.filter( s => s.handedOffAt ) )
+      for( const l of s.Lines )
+        shipped[l.productId] = (shipped[l.productId] ?? 0) + Number( l.quantity )
+
+    const left = {}
+
+    for( const l of lines )
+      left[l.productId] = (left[l.productId] ?? 0) + Number( l.quantity ?? 0 )
+
+    const remaining = Object.entries( left )
+      .map( ([productId, quantity]) => ({productId: Number( productId ), quantity: Math.max( 0, quantity - (shipped[productId] ?? 0) )}) )
+      .filter( l => l.quantity > 0 )
+
+    if( !remaining.length )
+      continue
+
+    const json = o.toJSON()
+    const ship = orderShipDate( json )
+
+    result.push( {
+      id: json.id,
+      createdOn: json.createdOn,
+      Customer: json.Customer,
+      shipDate: ship.date,
+      shipDateOrigin: ship.origin,
+      fulfillmentStatus: fulfillment.status,
+      lines: remaining,
+    } )
+  }
+
+  const productIds = [...new Set( result.flatMap( o => o.lines.map( l => l.productId ) ) )]
+  const products = productIds.length ? await Product.findAll( {where: {id: productIds}, attributes: ['id', 'sku', 'name', 'type', 'units']} ) : []
+
+  return {orders: result, products: Object.fromEntries( products.map( p => [p.id, p.toJSON()] ) )}
+}

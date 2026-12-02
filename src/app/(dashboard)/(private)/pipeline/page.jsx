@@ -1,9 +1,11 @@
+import { readPipelineOrders } from '@/db/actions/order'
 import { readPiecesForProduction } from '@/db/actions/piece'
-import ProductionTable from './ProductionTable'
+import Pipeline from './Pipeline'
 
-export default async function ProductionPage()
+// Everything ordered and not yet shipped - see Pipeline.jsx
+export default async function PipelinePage()
 {
-  const pieces = await readPiecesForProduction()
+  const [{orders, products}, pieces] = await Promise.all( [readPipelineOrders(), readPiecesForProduction()] )
 
-  return <ProductionTable pieces={pieces} />
+  return <Pipeline orders={orders} products={products} pieces={pieces} />
 }
