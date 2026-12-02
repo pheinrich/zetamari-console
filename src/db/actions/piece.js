@@ -9,7 +9,7 @@ import GroutingDay from '@/db/models/GroutingDay'
 import Order from '@/db/models/Order'
 import Piece from '@/db/models/Piece'
 import Product from '@/db/models/Product'
-import Shipment from '@/db/models/Shipment'
+import Shipment, { ShipmentLine } from '@/db/models/Shipment'
 import Settings from '@/db/models/Settings'
 import CostFactor from '@/db/models/CostFactor'
 import ProductCostOverride from '@/db/models/ProductCostOverride'
@@ -42,7 +42,8 @@ function orderStatus( order, orderPieces, productsById )
   return allAtFirstPhase ? 'new' : 'in-progress'
 }
 
-// Every Piece not yet handed off on a Shipment, for the /pipeline
+// Every Piece not yet handed off on a Shipment - less the Ready ones
+// already picked for one - for the /pipeline
 // table - grouped/filtered/tabbed client-side. Both associations are
 // declared directly on Piece.js, unlike OrderProduct's, so a plain eager
 // include works here without the manual-join workaround order.js needs.
@@ -80,7 +81,35 @@ export async function readPiecesForProduction()
   for( const p of piecesJson )
     (piecesByOrderId[p.orderId] ??= []).push( p )
 
-  return piecesJson.map( p => {
+  // A Ready Piece picked for a Shipment has left the shelf - the
+  // Shipments page tracks it from here, even before it's handed off. It
+  // still counts toward its Order's status above. Picking counts a line's
+  // units without saying which of its Pieces they were, so a line with
+  // `picked` of n takes out n of its Ready Pieces.
+  const claimed = piecesJson.filter( p => p.phase === 'Ready' && p.shipmentId )
+
+  const lines = claimed.length
+    ? await ShipmentLine.findAll( {
+      where: {shipmentId: [...new Set( claimed.map( p => p.shipmentId ) )], picked: {[Op.gt]: 0}},
+      attributes: ['shipmentId', 'productId', 'picked'],
+    } )
+    : []
+
+  const toHide = new Map( lines.map( l => [`${l.shipmentId}:${l.productId}`, Math.floor( Number( l.picked ) )] ) )
+  const picked = new Set()
+
+  for( const p of claimed )
+  {
+    const key = `${p.shipmentId}:${p.productId}`
+
+    if( toHide.get( key ) > 0 )
+    {
+      picked.add( p.id )
+      toHide.set( key, toHide.get( key ) - 1 )
+    }
+  }
+
+  return piecesJson.filter( p => !picked.has( p.id ) ).map( p => {
     const ship = orderShipDate( p.Order )
 
     return {

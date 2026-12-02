@@ -398,10 +398,16 @@ export async function setLinePicked( lineId, picked )
 // How far into the future a step's time may be - clocks differ a little
 const CLOCK_SLACK = 5 * 60 * 1000
 
-const shortTime = at => at.toLocaleString( 'en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'} )
+// The shop's clock, not the server's (UTC on Vercel)
+const shortTime = at => at.toLocaleString( 'en-US', {timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'} )
+
+const MINUTE = 60 * 1000
 
 // When a step was done: `at` (a Date or ISO string), else now - never in
-// the future, nor before the Shipment's last step done.
+// the future, nor before the Shipment's last step done. A time is given
+// to the minute (MarkShipmentDialog), while picking stamps the second it
+// finished, so a time in the same minute as the last step counts as
+// after it - and is stored as no earlier than it, keeping steps in order.
 function doneAtTime( shipment, at )
 {
   const when = at ? new Date( at ) : new Date()
@@ -414,10 +420,13 @@ function doneAtTime( shipment, at )
 
   const last = lastDoneAt( shipment )
 
-  if( last && when < last )
+  if( !last || when >= last )
+    return when
+
+  if( Math.floor( when / MINUTE ) < Math.floor( last / MINUTE ) )
     throw new Error( `That's before its last step (${shortTime( last )})` )
 
-  return when
+  return last
 }
 
 // Marks the Shipment as having done `step` (by default its next one) at
