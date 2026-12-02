@@ -20,6 +20,7 @@ import { liveClassOptions } from '@/libs/channelOrders/classSeats'
 import { etsyConnection } from '@/libs/channelOrders/etsyApi'
 import { matchOpenLinesWithSku, rememberAlias } from '@/libs/channelOrders/matching'
 import { deleteInboundEmail as deleteEmail, processInboundEmail, refreshChannelOrderFromApi, undoInboundEmail as undoProcessing } from '@/libs/channelOrders/ingest'
+import { isPdf, readPdf } from '@/libs/channelOrders/pdf'
 import { auth } from '@/lib/auth'
 import { customerFullName } from '@/utils/customerName'
 
@@ -331,6 +332,10 @@ export async function readInboundEmails()
 }
 
 // One email with its decoded bodies and headers, for viewing the source.
+// An order PDF taken from a forward (see ingest.js's ingestPdf()) has
+// neither: it comes with `pdf: true` and its text as the parsers read it,
+// a line per text run - the PDF itself is served by
+// /api/inbound-emails/[id]/pdf.
 export async function readInboundEmail( id )
 {
   await requireSession()
@@ -341,6 +346,16 @@ export async function readInboundEmail( id )
     notFound()
 
   const {raw, ...rest} = email.toJSON()
+
+  if( isPdf( raw ) )
+  {
+    const pdfText = await readPdf( raw )
+      .then( ({items}) => items.map( i => `p${i.page}  ${Math.round( i.x )},${Math.round( i.y )}  ${i.str}` ).join( '\n' ) )
+      .catch( error => `(Couldn't read the PDF: ${error.message})` )
+
+    return {...rest, pdf: true, pdfText, html: null, text: null, headers: [], source: null}
+  }
+
   const parsed = await PostalMime.parse( raw )
 
   return {

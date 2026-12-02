@@ -72,14 +72,28 @@ export function pacificDate( date )
   return new Intl.DateTimeFormat( 'en-CA', {timeZone: 'America/Los_Angeles'} ).format( new Date( date ) )
 }
 
-// "Springfield, IL 62701" (or Squarespace's "Springfield, IL, 62701") ->
-// {city, state, postalCode}, or null if the line doesn't look like a US
-// city/state/ZIP line.
+const STATE_CODES = {
+  alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR', california: 'CA', colorado: 'CO', connecticut: 'CT',
+  delaware: 'DE', 'district of columbia': 'DC', florida: 'FL', georgia: 'GA', hawaii: 'HI', idaho: 'ID',
+  illinois: 'IL', indiana: 'IN', iowa: 'IA', kansas: 'KS', kentucky: 'KY', louisiana: 'LA', maine: 'ME',
+  maryland: 'MD', massachusetts: 'MA', michigan: 'MI', minnesota: 'MN', mississippi: 'MS', missouri: 'MO',
+  montana: 'MT', nebraska: 'NE', nevada: 'NV', 'new hampshire': 'NH', 'new jersey': 'NJ', 'new mexico': 'NM',
+  'new york': 'NY', 'north carolina': 'NC', 'north dakota': 'ND', ohio: 'OH', oklahoma: 'OK', oregon: 'OR',
+  pennsylvania: 'PA', 'rhode island': 'RI', 'south carolina': 'SC', 'south dakota': 'SD', tennessee: 'TN',
+  texas: 'TX', utah: 'UT', vermont: 'VT', virginia: 'VA', washington: 'WA', 'west virginia': 'WV',
+  wisconsin: 'WI', wyoming: 'WY', 'puerto rico': 'PR',
+}
+
+// "Springfield, IL 62701" (or Squarespace's "Springfield, IL, 62701", or
+// IndieMe's invoice PDF's "Akron, Ohio, 44311") -> {city, state,
+// postalCode} with the state as its two-letter code, or null if the line
+// doesn't look like a US city/state/ZIP line.
 export function cityStateZip( text )
 {
-  const match = clean( text ).match( /^(.+?),\s*([A-Za-z]{2}),?\s+(\d{5}(?:-\d{4})?)$/ )
+  const match = clean( text ).match( /^(.+?),\s*([A-Za-z]{2}|[A-Za-z][A-Za-z ]+[A-Za-z]),?\s+(\d{5}(?:-\d{4})?)$/ )
+  const state = match && (match[2].length === 2 ? match[2].toUpperCase() : STATE_CODES[match[2].toLowerCase()])
 
-  return match ? {city: match[1], state: match[2].toUpperCase(), postalCode: match[3]} : null
+  return state ? {city: match[1], state, postalCode: match[3]} : null
 }
 
 // Phone fields arrive as junk like "0--" when the buyer left them

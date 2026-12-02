@@ -11,6 +11,7 @@ import { parseOrderEmail } from '@/libs/channelOrders'
 import { fetchEtsyReceipt, withEtsyReceipt } from '@/libs/channelOrders/etsyApi'
 import { fetchFaireOrder, withFaireApiOrder } from '@/libs/channelOrders/faireApi'
 import { readForward } from '@/libs/channelOrders/forwarded'
+import { isPdf, orderPdfChannel, parseOrderPdf, readPdf } from '@/libs/channelOrders/pdf'
 import { classSeat, findLiveClass, liveClassIdsBySku } from '@/libs/channelOrders/classSeats'
 import { matchSkus } from '@/libs/channelOrders/matching'
 
@@ -58,6 +59,11 @@ export async function ingestRawEmail( raw, {force = false} = {} )
 // the order's even if there are fewer of them (see upsertChannelOrder()).
 export async function processInboundEmail( inbound, email = null, {force = false} = {} )
 {
+  // An order PDF taken from a forward (see ingestPdf()) - stored as the
+  // PDF itself, not an email.
+  if( isPdf( inbound.raw ) )
+    return processOrderPdf( inbound, force )
+
   email ??= await PostalMime.parse( inbound.raw )
 
   // Forwarded by hand (see forwarded.js): attached emails are each
@@ -73,7 +79,12 @@ export async function processInboundEmail( inbound, email = null, {force = false
   }
 
   if( forward?.messages )
-    return processForwardedMessages( inbound, forward.messages, force )
+  {
+    const result = await processForwardedAttachments( inbound, forward, force )
+
+    if( result )
+      return result
+  }
 
   const source = forward?.inline ?? {from: email.from?.address, subject: email.subject, html: email.html, text: email.text, date: email.date}
   let parsed
@@ -89,8 +100,7 @@ export async function processInboundEmail( inbound, email = null, {force = false
     return {inboundEmailId: inbound.id, status: 'failed', error: error.message}
   }
 
-  const {channel, kind} = parsed
-  let {order} = parsed
+  const {channel, kind, order} = parsed
 
   if( kind !== 'new-order' )
   {
@@ -99,6 +109,40 @@ export async function processInboundEmail( inbound, email = null, {force = false
     return {inboundEmailId: inbound.id, status: 'ignored', channel, kind}
   }
 
+  return stageOrder( inbound, channel, kind, order, force )
+}
+
+// A stored order PDF: parsed by its channel's layout (see pdf.js), its
+// file name (kept as the subject) helping say whose it is.
+async function processOrderPdf( inbound, force )
+{
+  let parsed
+
+  try
+  {
+    parsed = await parseOrderPdf( inbound.raw, inbound.subject )
+  }
+  catch( error )
+  {
+    await inbound.update( {channel: error.channel ?? null, kind: error.channel ? 'new-order' : 'unrecognized', status: 'failed', error: error.message} )
+
+    return {inboundEmailId: inbound.id, status: 'failed', channel: error.channel ?? null, error: error.message}
+  }
+
+  if( !parsed )
+  {
+    await inbound.update( {channel: null, kind: 'unrecognized', status: 'ignored', error: null, channelOrderId: null} )
+
+    return {inboundEmailId: inbound.id, status: 'ignored', kind: 'unrecognized'}
+  }
+
+  return stageOrder( inbound, parsed.channel, 'new-order', parsed.order, force )
+}
+
+// A parsed new order, completed from its channel's API and upserted as a
+// Channel Order linked to `inbound`.
+async function stageOrder( inbound, channel, kind, order, force )
+{
   // Complete the order from the channel's API where there is one. If
   // that fails the email's own lines are staged and the reason kept on
   // the email - still 'parsed', since the email was.
@@ -133,14 +177,43 @@ export async function processInboundEmail( inbound, email = null, {force = false
   }
 }
 
-// A forward carrying emails as attachments: each is ingested as if it had
-// arrived on its own (deduplicated on its own Message-ID, so one already
-// received is left alone unless `force`d). The forward itself records
-// the outcome - 'parsed' when every attachment was stored and processed,
-// 'failed' with the reasons otherwise.
-async function processForwardedMessages( inbound, messages, force )
+// A forward carrying emails or order PDFs as attachments: each email is
+// ingested as if it had arrived on its own (deduplicated on its own
+// Message-ID, so one already received is left alone unless `force`d),
+// and each order PDF likewise (see ingestPdf()); other PDFs - a shipping
+// label, say - are passed over. The forward itself records the outcome -
+// 'parsed' when every attachment was stored and processed, 'failed' with
+// the reasons otherwise. -> null when it carried no emails and none of
+// its PDFs is an order but it's an inline forward, to be read as one.
+async function processForwardedAttachments( inbound, {messages, pdfs, inline}, force )
 {
   const results = []
+  const orderPdfs = []
+
+  for( const pdf of pdfs )
+  {
+    try
+    {
+      if( orderPdfChannel( await readPdf( pdf.content ), pdf.filename ) )
+        orderPdfs.push( pdf )
+    }
+    catch( error )
+    {
+      results.push( {status: 'failed', error: `${pdf.filename ?? 'A PDF'} couldn't be read: ${error.message}`} )
+    }
+  }
+
+  if( !messages.length && !orderPdfs.length && !results.length )
+  {
+    if( inline )
+      return null
+
+    const error = `Forwarded by ${inbound.fromAddress}, but none of its PDFs is an order (an IndieMe invoice or a Faire packing slip)`
+
+    await inbound.update( {channel: null, kind: 'forward', status: 'failed', error, channelOrderId: null} )
+
+    return {inboundEmailId: inbound.id, status: 'failed', kind: 'forward', error}
+  }
 
   for( const raw of messages )
   {
@@ -154,15 +227,51 @@ async function processForwardedMessages( inbound, messages, force )
     }
   }
 
+  for( const pdf of orderPdfs )
+  {
+    try
+    {
+      results.push( await ingestPdf( pdf, inbound, {force} ) )
+    }
+    catch( error )
+    {
+      results.push( {status: 'failed', error: `${pdf.filename ?? 'A PDF'}: ${error.message}`} )
+    }
+  }
+
   const failures = results.filter( r => r.status === 'failed' )
 
   const error = failures.length
-    ? `${failures.length} of ${results.length} forwarded emails failed: ${failures.map( f => f.error ).join( '; ' )}`
+    ? `${failures.length} of ${results.length} forwarded attachments failed: ${failures.map( f => f.error ).join( '; ' )}`
     : null
 
   await inbound.update( {channel: null, kind: 'forward', status: failures.length ? 'failed' : 'parsed', error, channelOrderId: null} )
 
   return {inboundEmailId: inbound.id, status: failures.length ? 'failed' : 'parsed', kind: 'forward', forwarded: results, ...(error && {error})}
+}
+
+// Stores an order PDF from `forward` as an InboundEmail of its own - the
+// PDF's bytes as its raw content, its file name as the subject, from
+// whoever forwarded it - then processes it. Idempotent on the PDF's
+// content, as an email is on its Message-ID: the same file forwarded
+// again is a no-op unless it failed before, or `force`.
+async function ingestPdf( {filename, content}, forward, {force = false} = {} )
+{
+  const messageId = `pdf:sha256:${createHash( 'sha256' ).update( content ).digest( 'hex' )}`
+  let inbound = await InboundEmail.findOne( {where: {messageId}} )
+
+  if( inbound && inbound.status !== 'failed' && !force )
+    return {inboundEmailId: inbound.id, status: inbound.status, duplicate: true, channelOrderId: inbound.channelOrderId}
+
+  inbound ??= await InboundEmail.create( {
+    messageId,
+    fromAddress: forward.fromAddress,
+    subject: (filename || 'order.pdf').slice( 0, 1024 ),
+    sentAt: forward.sentAt,
+    raw: content,
+  } )
+
+  return processInboundEmail( inbound, null, {force} )
 }
 
 // One Channel Order per (channel, externalOrderId). A repeat sighting

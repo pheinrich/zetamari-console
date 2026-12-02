@@ -12,7 +12,9 @@ const BASE_URL = 'https://www.faire.com/external-api/v2'
 const cents = money => (money?.amount_minor ?? 0) / 100
 
 // -> {lines, linesComplete, expectedLineCount, subtotal, discount,
-// commission, commissionFee, total, state} in the Channel Order shape
+// commission, commissionFee, commissionBps, total, state, retailer,
+// buyerName, address}
+// in the Channel Order shape
 // (see parseIndieMeOrder()). Throws with a readable message on failure.
 export async function fetchFaireOrder( externalOrderId )
 {
@@ -54,21 +56,48 @@ export async function fetchFaireOrder( externalOrderId )
     discount: discount || null,
     commission: cents( costs.commission ),
     commissionFee: cents( costs.payout_fee ),
+    commissionBps: costs.commission_bps ?? null,
     total: costs.total_payout ? cents( costs.total_payout ) : null,
     state: order.state,
+    retailer: order.address?.company_name || order.address?.name || null,
+    buyerName: [order.customer?.first_name, order.customer?.last_name].filter( Boolean ).join( ' ' ) || null,
+    address: order.address ? {
+      name: order.address.name || null,
+      company: order.address.company_name || null,
+      street1: order.address.address1 || null,
+      street2: order.address.address2 || null,
+      city: order.address.city || null,
+      state: order.address.state_code || order.address.state || null,
+      postalCode: order.address.postal_code || null,
+      country: order.address.country_code || order.address.country || null,
+      phone: order.address.phone_number || null,
+      email: null,
+    } : null,
   }
 }
 
 // Folds the API's order into a parsed Faire order (or a stored Channel
 // Order's fields). Faire's payout fee is added to the commission, so
-// subtotal - discount - commission still equals the payout (total).
+// subtotal - discount - commission still equals the payout (total). For
+// a parsed order (with `buyer`), the API's retailer, buyer and address
+// fill in whatever the source left blank - a packing slip whose names
+// couldn't be read (see fairePdf.js), the email's missing phone.
 export function withFaireApiOrder( order, api )
 {
   const fee = api.commissionFee
-  const label = (order.commissionLabel ?? 'Commission').replace( / \+ payout fee$/, '' )
+  const percent = api.commissionBps != null ? `${api.commissionBps / 100}% Commission` : 'Commission'
+  const label = (order.commissionLabel ?? percent).replace( / \+ payout fee$/, '' )
+
+  const filled = (source, from) => Object.fromEntries( Object.entries( source ).map( ([k, v]) => [k, v ?? from?.[k] ?? null] ) )
+
+  const people = order.buyer && {
+    buyer: filled( order.buyer, {company: api.retailer, name: api.buyerName, phone: api.address?.phone} ),
+    shipTo: order.shipTo ? filled( order.shipTo, api.address ) : api.address,
+  }
 
   return {
     ...order,
+    ...people,
     lines: api.lines,
     linesComplete: api.linesComplete,
     expectedLineCount: api.expectedLineCount,

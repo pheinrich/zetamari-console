@@ -1,6 +1,7 @@
 import * as cheerio from 'cheerio'
 import PostalMime from 'postal-mime'
 
+import { isPdf } from './pdf.js'
 import { clean } from './text.js'
 
 // Order emails forwarded by hand - e.g. to bring in historical orders -
@@ -26,8 +27,14 @@ const FORWARDERS = /^(?:angie|peter)@zetamari\.com$/i
 // domain. The check names no sender, so it holds whoever sends for us.
 const SES_DMARC_PASS = /^amazonses\.com;[\s\S]*\bdmarc=pass\b[^;]*header\.from=zetamari\.com\b/i
 
+// A channel's order PDF (an IndieMe invoice, a Faire packing slip - see
+// pdf.js) can be forwarded too, as an attachment of a forward: each is
+// stored and parsed on its own, like an attached email.
+//
 // -> null for anything that isn't a forward by one of us (process it as
-// usual); {messages: [Buffer]} for emails forwarded as attachments;
+// usual); {messages: [Buffer], pdfs: [{filename, content}], inline} when
+// it carries emails or PDFs as attachments (`inline` is the inline
+// forward too, if it is one - for when none of the PDFs is an order);
 // {inline: {from, subject, date, html, text}} for an inline forward; or
 // {error} when it can't be trusted or nothing forwarded was found in it.
 export async function readForward( raw, email )
@@ -42,25 +49,32 @@ export async function readForward( raw, email )
   if( !authResults.some( v => SES_DMARC_PASS.test( v ) ) )
     return {error: `Forwarded by ${forwarder}, but SES couldn't verify it came from zetamari.com (no DMARC pass), so it isn't trusted`}
 
-  const messages = await attachedMessages( raw )
-
-  if( messages.length )
-    return {messages}
-
+  const {messages, pdfs} = await attached( raw )
   const inline = inlineForward( email )
+
+  if( messages.length || pdfs.length )
+    return {messages, pdfs, inline}
 
   return inline
     ? {inline}
     : {error: `Forwarded by ${forwarder}, but no forwarded email was found in it - forward the order email as an attachment, or inline`}
 }
 
-async function attachedMessages( raw )
+// The forward's attached emails and PDFs. A PDF is known by its bytes,
+// since mail clients label them variously (application/pdf, or
+// application/octet-stream).
+async function attached( raw )
 {
   const {attachments} = await PostalMime.parse( raw, {forceRfc822Attachments: true} )
+  const bytes = a => Buffer.from( typeof a.content === 'string' ? a.content : new Uint8Array( a.content ) )
 
-  return attachments
-    .filter( a => a.mimeType === 'message/rfc822' )
-    .map( a => Buffer.from( typeof a.content === 'string' ? a.content : new Uint8Array( a.content ) ) )
+  return {
+    messages: attachments.filter( a => a.mimeType === 'message/rfc822' ).map( bytes ),
+    pdfs: attachments
+      .filter( a => a.mimeType !== 'message/rfc822' )
+      .map( a => ({filename: a.filename ?? null, content: bytes( a )}) )
+      .filter( a => isPdf( a.content ) ),
+  }
 }
 
 // Gmail's ("---------- Forwarded message ---------") and Apple Mail's

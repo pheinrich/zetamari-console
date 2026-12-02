@@ -12,13 +12,15 @@ import Typography from '@mui/material/Typography'
 import tableStyles from '@core/styles/table.module.css'
 
 // The email as received: rendered HTML, plain text, headers, raw source.
+// For an order PDF from a forward: the PDF, and its text as the parsers
+// read it (page, x,y position, text).
 //
 // The HTML is the sender's, so it's shown in a sandboxed iframe - no
 // scripts, forms or navigation of this page - with links opening in a
 // new tab. Remote images still load, as they would in a mail client.
 export default function EmailSourceView( {email} )
 {
-  const tabs = [
+  const tabs = email.pdf ? ['pdf', 'pdfText'] : [
     email.html && 'rendered',
     email.text && 'text',
     'headers',
@@ -30,7 +32,7 @@ export default function EmailSourceView( {email} )
   return (
     <Card>
       <Tabs value={tab} onChange={(_, value) => setTab( value )} className='pli-5'>
-        {tabs.map( t => <Tab key={t} value={t} label={{rendered: 'Email', text: 'Plain text', headers: 'Headers', source: 'Raw source'}[t]} /> )}
+        {tabs.map( t => <Tab key={t} value={t} label={{rendered: 'Email', text: 'Plain text', headers: 'Headers', source: 'Raw source', pdf: 'PDF', pdfText: 'Text read'}[t]} /> )}
       </Tabs>
       <Divider />
       <CardContent>
@@ -59,6 +61,10 @@ export default function EmailSourceView( {email} )
           </div>
         )}
         {tab === 'source' && <pre className='whitespace-pre-wrap break-all text-xs'>{email.source}</pre>}
+        {tab === 'pdf' && (
+          <iframe title='PDF' src={`/api/inbound-emails/${email.id}/pdf`} className='is-full border-0' style={{minHeight: '80vh'}} />
+        )}
+        {tab === 'pdfText' && <pre className='whitespace-pre-wrap text-xs'>{email.pdfText}</pre>}
       </CardContent>
     </Card>
   )
