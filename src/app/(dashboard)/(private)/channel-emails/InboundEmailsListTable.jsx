@@ -41,6 +41,7 @@ import { useTableViewState } from '@/hooks/useTableViewState'
 import tableStyles from '@core/styles/table.module.css'
 import { EMAIL_KIND_LABELS, EMAIL_STATUS_COLORS, channelLabel, dateTime, money, orderAmount } from '../channel-orders/channelOrderFormat'
 import InboundEmailActions from './InboundEmailActions'
+import PdfDropZone from './PdfDropZone'
 
 const DEFAULT_VIEW = {
   sorting: [{id: 'receivedAt', desc: true}],
@@ -251,7 +252,7 @@ export default function InboundEmailsListTable( {emailData} )
 
   return (
     <Card>
-      <CardHeader title='Inbound' subheader='Every email received at the order intake address' className='pbe-4' />
+      <CardHeader title='Inbound' subheader='Every email received at the order intake address, and order PDFs dropped below' className='pbe-4' />
       <Divider />
       <div className='flex justify-between flex-col items-start sm:flex-row sm:items-center gap-y-4 p-5'>
         <div className='flex flex-wrap items-center gap-4'>
@@ -404,6 +405,9 @@ export default function InboundEmailsListTable( {emailData} )
         onPageChange={(_, page) => table.setPageIndex( page )}
         onRowsPerPageChange={e => table.setPageSize( Number( e.target.value ) )}
       />
+      <div className='p-5 border-bs'>
+        <PdfDropZone onUploaded={() => { announceNavCountsChanged(); router.refresh() }} />
+      </div>
     </Card>
   )
 }

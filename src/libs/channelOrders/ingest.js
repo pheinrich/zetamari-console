@@ -231,7 +231,7 @@ async function processForwardedAttachments( inbound, {messages, pdfs, inline}, f
   {
     try
     {
-      results.push( await ingestPdf( pdf, inbound, {force} ) )
+      results.push( await ingestPdf( {...pdf, fromAddress: inbound.fromAddress, sentAt: inbound.sentAt}, {force} ) )
     }
     catch( error )
     {
@@ -250,12 +250,29 @@ async function processForwardedAttachments( inbound, {messages, pdfs, inline}, f
   return {inboundEmailId: inbound.id, status: failures.length ? 'failed' : 'parsed', kind: 'forward', forwarded: results, ...(error && {error})}
 }
 
-// Stores an order PDF from `forward` as an InboundEmail of its own - the
-// PDF's bytes as its raw content, its file name as the subject, from
-// whoever forwarded it - then processes it. Idempotent on the PDF's
-// content, as an email is on its Message-ID: the same file forwarded
-// again is a no-op unless it failed before, or `force`.
-async function ingestPdf( {filename, content}, forward, {force = false} = {} )
+// An order PDF dropped on the Inbound page by `fromAddress` (the person
+// logged in), stored and processed as one from a forward is - unless
+// it's no channel's order PDF, when nothing is stored. -> as
+// processInboundEmail(), or {status: 'ignored', error} for that.
+export async function ingestUploadedPdf( {filename, content, fromAddress} )
+{
+  await sequelize.sync()
+
+  if( !isPdf( content ) )
+    return {status: 'ignored', error: `${filename ?? 'That file'} isn't a PDF`}
+
+  if( !orderPdfChannel( await readPdf( content ), filename ) )
+    return {status: 'ignored', error: `${filename ?? 'That PDF'} isn't an order PDF (an IndieMe invoice or a Faire packing slip)`}
+
+  return ingestPdf( {filename, content, fromAddress, sentAt: null} )
+}
+
+// Stores an order PDF as an InboundEmail of its own - the PDF's bytes as
+// its raw content, its file name as the subject, from whoever forwarded
+// or uploaded it - then processes it. Idempotent on the PDF's content,
+// as an email is on its Message-ID: the same file sent again is a no-op
+// unless it failed before, or `force`.
+async function ingestPdf( {filename, content, fromAddress, sentAt}, {force = false} = {} )
 {
   const messageId = `pdf:sha256:${createHash( 'sha256' ).update( content ).digest( 'hex' )}`
   let inbound = await InboundEmail.findOne( {where: {messageId}} )
@@ -265,9 +282,9 @@ async function ingestPdf( {filename, content}, forward, {force = false} = {} )
 
   inbound ??= await InboundEmail.create( {
     messageId,
-    fromAddress: forward.fromAddress,
+    fromAddress,
     subject: (filename || 'order.pdf').slice( 0, 1024 ),
-    sentAt: forward.sentAt,
+    sentAt,
     raw: content,
   } )
 
