@@ -25,7 +25,7 @@ import { createOrder } from '@/db/actions/order'
 import { customerFullName } from '@/utils/customerName'
 import DateField from '@/components/DateField'
 import tableStyles from '@core/styles/table.module.css'
-import { AddLineRow, ProductCell, QuantitySpinner } from './[id]/OrderLinesTable'
+import { AddLineRow, LineDescriptionField, ProductCell, QuantitySpinner } from './[id]/OrderLinesTable'
 
 const schema = z.object({
   customerId: z.coerce.number().positive( 'Choose a customer' ),
@@ -33,6 +33,7 @@ const schema = z.object({
   lines: z.array( z.object({
     productId: z.coerce.number().positive( 'Choose a product' ),
     quantity: z.coerce.number().positive( 'Quantity must be greater than 0' ),
+    description: z.string().optional(),
   }) ).min( 1, 'Add at least one product' ),
 })
 
@@ -81,6 +82,11 @@ export default function OrderForm( {customerOptions, productOptions} )
   function setQuantity( productId, quantity )
   {
     setLines( prev => prev.map( l => l.product.id === productId ? {...l, quantity} : l ) )
+  }
+
+  function setDescription( productId, description )
+  {
+    setLines( prev => prev.map( l => l.product.id === productId ? {...l, description} : l ) )
   }
 
   function removeLine( productId )
@@ -155,6 +161,7 @@ export default function OrderForm( {customerOptions, productOptions} )
               <span key={line.product.id}>
                 <input type='hidden' name={`lines[${index}][productId]`} value={line.product.id} />
                 <input type='hidden' name={`lines[${index}][quantity]`} value={line.quantity} />
+                <input type='hidden' name={`lines[${index}][description]`} value={line.description ?? ''} />
               </span>
             ) )}
             <div className='overflow-x-auto'>
@@ -177,6 +184,7 @@ export default function OrderForm( {customerOptions, productOptions} )
                       <td />
                       <td className='min-is-[240px] max-is-[560px] whitespace-normal'>
                         <ProductCell product={line.product} />
+                        <LineDescriptionField value={line.description} onChange={text => setDescription( line.product.id, text )} />
                       </td>
                       <td>
                         <QuantitySpinner

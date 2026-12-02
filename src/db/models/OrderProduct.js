@@ -9,6 +9,9 @@ const OrderProduct = sequelize.define(
     orderId: { type: DataTypes.INTEGER, references: { model: Order, key: 'id' } },
     productId: { type: DataTypes.INTEGER, references: { model: Product, key: 'id' } },
     quantity: { type: DataTypes.FLOAT, defaultValue: 1 },
+
+    // What this customer wants of the product, beyond the Product's own description
+    description: { type: DataTypes.TEXT },
   },
   {
     // No surrogate id column exists on the real OrderProducts table (see

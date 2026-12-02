@@ -23,7 +23,7 @@ import TextField from '@mui/material/TextField'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 
-import { addOrderLine, removeOrderLines, setOrderLineQuantity, splitOrder } from '@/db/actions/order'
+import { addOrderLine, removeOrderLines, setOrderLineDescription, setOrderLineQuantity, splitOrder } from '@/db/actions/order'
 import { useConfirm } from '@/contexts/confirmContext'
 import NumberSpinner from '@/components/NumberSpinner'
 import { SortHeader, useSort } from '@/components/sortable'
@@ -236,6 +236,11 @@ export default function OrderLinesTable( {order, products} )
                 <td className='whitespace-nowrap'>{line.Product?.sku}</td>
                 <td className='min-is-[240px] max-is-[560px] whitespace-normal'>
                   <ProductCell product={line.Product} sku={false} />
+                  <LineDescriptionField
+                    value={line.description}
+                    disabled={isPending}
+                    onCommit={text => act( () => setOrderLineDescription( order.id, line.productId, text ) )}
+                  />
                 </td>
                 <td>
                   <QuantitySpinner
@@ -419,6 +424,52 @@ export function ProductCell( {product, sku = true} )
         <Typography variant='body2' color='text.secondary' className='break-words'>{product.description}</Typography>
       )}
     </div>
+  )
+}
+
+// What this order wants of a line's product, beyond the product's own
+// description - typed in place under it, and committed on leaving the box
+// (Enter alone does too; Shift+Enter starts a new line). Escape puts back
+// what was there.
+export function LineDescriptionField( {value, onCommit, onChange, disabled} )
+{
+  const [text, setText] = useState( value ?? '' )
+
+  useEffect( () => setText( value ?? '' ), [value] )
+
+  function commit()
+  {
+    if( text.trim() !== (value ?? '').trim() )
+      onCommit?.( text.trim() )
+  }
+
+  return (
+    <TextField
+      variant='standard'
+      size='small'
+      fullWidth
+      multiline
+      value={text}
+      disabled={disabled}
+      placeholder='Add a description'
+      onClick={e => e.stopPropagation()}
+      onChange={e => {
+        setText( e.target.value )
+        onChange?.( e.target.value )
+      }}
+      onBlur={commit}
+      onKeyDown={e => {
+        if( e.key === 'Enter' && !e.shiftKey && onCommit )
+        {
+          e.preventDefault()
+          e.currentTarget.querySelector( 'textarea' )?.blur()
+        }
+        else if( e.key === 'Escape' )
+          setText( value ?? '' )
+      }}
+      slotProps={{htmlInput: {'aria-label': 'Line description'}}}
+      className='mbs-1'
+    />
   )
 }
 

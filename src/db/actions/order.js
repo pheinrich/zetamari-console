@@ -21,7 +21,7 @@ import sequelize from '@/db/sequelize'
 import { auth } from '@/lib/auth'
 import { markAllOrdersScheduleStale, markOrdersScheduleStale } from '@/db/actions/scheduling'
 
-// `lines` is [{productId, quantity}, ...] from the intake form's
+// `lines` is [{productId, quantity, description}, ...] from the intake form's
 // repeatable rows. Spawns one Piece per unit of quantity of each
 // production item (makesPieces() - finished goods and kits), phase
 // 'Design', auto-generated 1:1 with the OrderProduct line rather than a
@@ -57,7 +57,7 @@ export async function createOrder( data )
         if( quantity <= 0 )
           continue
 
-        await OrderProduct.create( {orderId: order.id, productId: line.productId, quantity}, {transaction: t} )
+        await OrderProduct.create( {orderId: order.id, productId: line.productId, quantity, description: line.description?.trim() || null}, {transaction: t} )
 
         if( !makesPieces( await Product.findByPk( line.productId, {attributes: ['id', 'type'], transaction: t} ) ) )
           continue
@@ -181,6 +181,11 @@ export async function setOrderLineQuantity( orderId, productId, quantity )
     await orderLines.setOrderLineQuantity( orderId, productId, quantity )
     await markOrdersScheduleStale( [orderId] )
   } )
+}
+
+export async function setOrderLineDescription( orderId, productId, description )
+{
+  return run( () => orderLines.setOrderLineDescription( orderId, productId, description ) )
 }
 
 export async function removeOrderLines( orderId, productIds )
