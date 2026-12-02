@@ -13,7 +13,7 @@ import sequelize from '@/db/sequelize'
 import { makesPieces } from '@/libs/channelOrders/accept'
 import { PHASE_ORDER } from '@/libs/pieceScheduling'
 import { adjustStock } from '@/libs/stock'
-import { CARRIER_MODES, SHIPMENT_STEPS, TRANSPORT_MODES, carrierOf } from '@/utils/shipments'
+import { SHIPMENT_STEPS, TRANSPORT_MODES, carrierOf, lastDoneAt, whyNotMark } from '@/utils/shipments'
 
 // Shipments: an Order's physical hand-offs - see CONTEXT.md's Shipment
 // entry and docs/adr/0009. The rules kept here:
@@ -183,7 +183,8 @@ function details( fields )
 }
 
 // A new Shipment's starting details: the ship-to and shipping method of
-// a Channel Order it came from, else the customer's address.
+// a Channel Order it came from, else the customer's address - and, when
+// that names a carrier, carrier pickup as the transport mode.
 async function defaults( order, transaction )
 {
   const links = await ChannelOrderOrder.findAll( {where: {orderId: order.id}, transaction} )
@@ -195,8 +196,11 @@ async function defaults( order, transaction )
   const method = channelOrders.map( c => c.shippingMethod ).find( Boolean ) ?? null
   const shipTo = channelOrders.map( c => c.shipTo ).find( Boolean )
 
+  const carrier = carrierOf( method )
+  const travel = {service: method, carrier, transportMode: carrier ? 'carrier pickup' : null}
+
   if( shipTo )
-    return {shipTo, service: method, carrier: carrierOf( method )}
+    return {shipTo, ...travel}
 
   const customer = order.customerId ? await Person.findByPk( order.customerId, {include: [Address], transaction} ) : null
   const home = customer?.Address
@@ -214,7 +218,7 @@ async function defaults( order, transaction )
     email: customer.email,
   }
 
-  return {shipTo: address && [address.street1, address.city].some( Boolean ) ? address : null, service: method, carrier: carrierOf( method )}
+  return {shipTo: address && [address.street1, address.city].some( Boolean ) ? address : null, ...travel}
 }
 
 // `fields`: {lines: [{productId, quantity}], transportMode, carrier,
@@ -391,33 +395,56 @@ export async function setLinePicked( lineId, picked )
   } )
 }
 
-// Marks the Shipment's current step done - not Picking, which is done
-// line by line (setLinePicked()). Paperwork needs a transport mode (and a
-// carrier, for the carrier modes). -> the step done.
-export async function advanceShipment( id )
+// How far into the future a step's time may be - clocks differ a little
+const CLOCK_SLACK = 5 * 60 * 1000
+
+const shortTime = at => at.toLocaleString( 'en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'} )
+
+// When a step was done: `at` (a Date or ISO string), else now - never in
+// the future, nor before the Shipment's last step done.
+function doneAtTime( shipment, at )
+{
+  const when = at ? new Date( at ) : new Date()
+
+  if( Number.isNaN( when.getTime() ) )
+    throw new Error( 'That isn\'t a valid date and time' )
+
+  if( when.getTime() > Date.now() + CLOCK_SLACK )
+    throw new Error( 'That time is still to come' )
+
+  const last = lastDoneAt( shipment )
+
+  if( last && when < last )
+    throw new Error( `That's before its last step (${shortTime( last )})` )
+
+  return when
+}
+
+// Marks the Shipment as having done `step` (by default its next one) at
+// `at` (by default now), along with any step before it not yet done - not
+// Picking, which is done line by line (setLinePicked()). Paperwork needs
+// a transport mode (and a carrier, for the carrier modes) - see
+// whyNotMark(). -> the step marked.
+export async function markShipment( id, step, at )
 {
   return sequelize.transaction( async transaction => {
     const shipment = await lockShipment( id, transaction )
-    const next = SHIPMENT_STEPS.find( s => !shipment[s.doneAt] )
+    const target = step ?? SHIPMENT_STEPS.find( s => !shipment[s.doneAt] )?.step
 
-    if( !next )
+    if( !target )
       throw new Error( 'This shipment has already been handed off' )
 
-    if( next.step === 'Picking' )
-      throw new Error( 'Check off its products as they\'re picked' )
+    const reason = whyNotMark( shipment, target )
 
-    if( next.step === 'Paperwork' )
-    {
-      if( !shipment.transportMode )
-        throw new Error( 'Choose how it travels first' )
+    if( reason )
+      throw new Error( reason )
 
-      if( CARRIER_MODES.has( shipment.transportMode ) && !shipment.carrier )
-        throw new Error( 'Enter the carrier first' )
-    }
+    const when = doneAtTime( shipment, at )
+    const through = SHIPMENT_STEPS.slice( 0, SHIPMENT_STEPS.findIndex( s => s.step === target ) + 1 )
 
-    await shipment.update( {[next.doneAt]: new Date()}, {transaction} )
+    await shipment.update( Object.fromEntries( through.filter( s => !shipment[s.doneAt] ).map( s => [s.doneAt, when] ) ), {transaction} )
 
-    return next.step
+    return target
   } )
 }
 

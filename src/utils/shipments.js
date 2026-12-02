@@ -40,6 +40,48 @@ export function shipmentStep( shipment )
   return SHIPMENT_STEPS.find( s => !shipment[s.doneAt] )?.step ?? 'Done'
 }
 
+// The steps a Shipment can be marked as done in one go - every one after
+// Picking, which is done line by line.
+export const MARKABLE_STEPS = SHIPMENT_STEPS.slice( 1 )
+
+// Why `shipment` can't be marked as having done `step` (with every step
+// before it not yet done), or null if it can: it must be picked, not
+// already past that step, and - when that takes it through Paperwork -
+// have a transport mode, and a carrier for the carrier modes. The server
+// checks the same (libs/shipments.js's markShipment()).
+export function whyNotMark( shipment, step )
+{
+  const target = SHIPMENT_STEPS.findIndex( s => s.step === step )
+
+  if( target < 1 )
+    return 'Picking is done by checking off its products'
+
+  if( shipment[SHIPMENT_STEPS[target].doneAt] )
+    return `Already ${SHIPMENT_STEPS[target].action.toLowerCase()}`
+
+  if( !shipment.pickedAt )
+    return 'Its products haven\'t all been picked'
+
+  if( target >= 2 && !shipment.documentedAt )
+  {
+    if( !shipment.transportMode )
+      return 'Choose how it travels first'
+
+    if( CARRIER_MODES.has( shipment.transportMode ) && !shipment.carrier )
+      return 'Enter the carrier first'
+  }
+
+  return null
+}
+
+// The latest a Shipment's steps were done, as a Date; null if none were.
+export function lastDoneAt( shipment )
+{
+  const times = SHIPMENT_STEPS.map( s => shipment[s.doneAt] ).filter( Boolean ).map( at => new Date( at ).getTime() )
+
+  return times.length ? new Date( Math.max( ...times ) ) : null
+}
+
 const day = at => at ? new Date( at ).toISOString().slice( 0, 10 ) : null
 
 // An Order's fulfillment, from its lines ([{productId, quantity}]) and

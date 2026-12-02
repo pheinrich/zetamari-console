@@ -22,7 +22,7 @@ import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 
 import {
-  advanceShipment, createShipment, deleteShipment, revertShipment, setShipmentLinePicked, updateShipment,
+  createShipment, deleteShipment, markShipment, revertShipment, setShipmentLinePicked, updateShipment,
 } from '@/db/actions/shipment'
 import { announceNavCountsChanged } from '@/hooks/useNavCounts'
 import { useConfirm } from '@/contexts/confirmContext'
@@ -30,8 +30,9 @@ import NumberSpinner from '@/components/NumberSpinner'
 import { SortHeader, useSort } from '@/components/sortable'
 import tableStyles from '@core/styles/table.module.css'
 import { unitInputProps } from '@/utils/units'
+import MarkShipmentDialog from '../../shipments/MarkShipmentDialog'
 import {
-  CARRIER_MODES, SHIPMENT_STEPS, STEP_COLORS, TRANSPORT_MODES, TRANSPORT_MODE_LABELS, addressLines,
+  CARRIER_MODES, SHIPMENT_STEPS, STEP_COLORS, TRANSPORT_MODES, TRANSPORT_MODE_LABELS, addressLines, whyNotMark,
 } from '@/utils/shipments'
 
 const ADDRESS_FIELDS = [
@@ -66,6 +67,7 @@ export default function OrderShipments( {order} )
   const confirm = useConfirm()
   const [isPending, startTransition] = useTransition()
   const [editing, setEditing] = useState( null )   // null, 'new', or a Shipment
+  const [marking, setMarking] = useState( null )   // {shipment, step} being marked done
   const [, startRefresh] = useTransition()
 
   const allocated = order.fulfillment.allocated
@@ -91,6 +93,7 @@ export default function OrderShipments( {order} )
 
       announceNavCountsChanged()
       setEditing( null )
+      setMarking( null )
       router.refresh()
     } )
   }
@@ -139,13 +142,26 @@ export default function OrderShipments( {order} )
             shipment={shipment}
             disabled={isPending}
             onPick={pick}
-            onAdvance={() => act( () => advanceShipment( shipment.id ), r => `Shipment #${shipment.id}: ${r.step} done` )}
+            onAdvance={step => setMarking( {shipment, step} )}
             onRevert={() => act( () => revertShipment( shipment.id ), r => `Shipment #${shipment.id}: back to ${r.step}` )}
             onEdit={() => setEditing( shipment )}
             onDelete={() => remove( shipment )}
           />
         ) )}
       </CardContent>
+      <MarkShipmentDialog
+        open={marking !== null}
+        title={marking && `Shipment #${marking.shipment.id}: ${marking.step.action.toLowerCase()}`}
+        confirmText={marking && `Mark ${marking.step.action.toLowerCase()}`}
+        disabled={isPending}
+        onClose={() => setMarking( null )}
+        onConfirm={at => act(
+          () => markShipment( marking.shipment.id, marking.step.step, at ),
+          r => `Shipment #${marking.shipment.id}: ${r.step} done`
+        )}
+      >
+        When was it {marking?.step.action.toLowerCase()}?
+      </MarkShipmentDialog>
       <ShipmentDialog
         open={editing !== null}
         order={order}
@@ -164,6 +180,7 @@ function ShipmentPanel( {shipment, disabled, onPick, onAdvance, onRevert, onEdit
 {
   const index = SHIPMENT_STEPS.findIndex( s => s.step === shipment.step )
   const next = SHIPMENT_STEPS[index]?.step === 'Picking' ? null : SHIPMENT_STEPS[index]   // Picking is done by the rows
+  const blocked = next && whyNotMark( shipment, next.step )   // e.g. no transport mode yet, for Paperwork
   const last = SHIPMENT_STEPS.filter( s => shipment[s.doneAt] ).at( -1 )
   const undo = last?.step === 'Picking' ? null : last   // un-picking is unchecking
   const pickable = !shipment.packedAt
@@ -187,9 +204,13 @@ function ShipmentPanel( {shipment, disabled, onPick, onAdvance, onRevert, onEdit
             </Typography>
           )}
           {next && (
-            <Button size='small' variant='contained' disabled={disabled} onClick={onAdvance}>
-              Mark {next.action.toLowerCase()}
-            </Button>
+            <Tooltip title={blocked ?? ''}>
+              <span>
+                <Button size='small' variant='contained' disabled={disabled || !!blocked} onClick={() => onAdvance( next )}>
+                  Mark {next.action.toLowerCase()}
+                </Button>
+              </span>
+            </Tooltip>
           )}
           {undo && (
             <Tooltip title={`Undo ${undo.step}`}>
@@ -402,7 +423,12 @@ function ShipmentDialog( {open, order, shipment, disabled, onClose, onSave} )
 
   function save()
   {
-    const out = {transportMode: fields.transportMode || null, notes: fields.notes}
+    const out = {notes: fields.notes}
+
+    // Left undecided on a new one, the server picks: carrier pickup when
+    // its channel order names a carrier (libs/shipments.js's defaults())
+    if( fields.transportMode || !creating )
+      out.transportMode = fields.transportMode || null
 
     if( !locked )
       out.lines = lines.filter( l => l.quantity > 0 )
@@ -455,7 +481,7 @@ function ShipmentDialog( {open, order, shipment, disabled, onClose, onSave} )
         </div>
 
         <TextField select size='small' label='Transport' value={fields.transportMode ?? ''} onChange={set( 'transportMode' )} className='max-is-[260px]'>
-          <MenuItem value=''>Not decided yet</MenuItem>
+          <MenuItem value=''>{creating ? 'Carrier pickup if the channel names a carrier' : 'Not decided yet'}</MenuItem>
           {TRANSPORT_MODES.map( m => <MenuItem key={m} value={m}>{TRANSPORT_MODE_LABELS[m]}</MenuItem> )}
         </TextField>
 

@@ -57,9 +57,45 @@ export async function setShipmentLinePicked( lineId, picked )
   return run( () => shipments.setLinePicked( lineId, picked ) )
 }
 
-export async function advanceShipment( id )
+// Marks a Shipment's `step` (by default its next) done at `at` (an ISO
+// date-time; by default now), with any step before it -> {step}
+export async function markShipment( id, step, at )
 {
-  return run( async () => ({step: await shipments.advanceShipment( id )}) )
+  return run( async () => ({step: await shipments.markShipment( id, step, at )}) )
+}
+
+// Each of `ids` in turn, as markShipment() - those that can't be marked
+// are left as they were. -> {total, failed, failures: ['#12: reason']}
+export async function markShipments( ids, step, at )
+{
+  return run( () => each( ids, id => shipments.markShipment( id, step, at ) ) )
+}
+
+// Each of `ids` in turn, as deleteShipment() - a packed one stays.
+// -> {total, failed, failures}
+export async function deleteShipments( ids )
+{
+  return run( () => each( ids, id => shipments.deleteShipment( id ) ) )
+}
+
+async function each( ids, work )
+{
+  const unique = [...new Set( (ids ?? []).map( Number ) )]
+  const failures = []
+
+  for( const id of unique )
+  {
+    try
+    {
+      await work( id )
+    }
+    catch( error )
+    {
+      failures.push( `#${id}: ${error.message}` )
+    }
+  }
+
+  return {total: unique.length, failed: failures.length, failures}
 }
 
 export async function revertShipment( id )
