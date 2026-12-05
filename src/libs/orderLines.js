@@ -8,7 +8,7 @@ import Product from '@/db/models/Product'
 import sequelize from '@/db/sequelize'
 import { enrolledChannelOrderIds, makesPieces } from '@/libs/channelOrders/accept'
 import { PHASE_ORDER } from '@/libs/pieceScheduling'
-import { allocatedByProduct } from '@/libs/shipments'
+import { allocatedByProduct, freeUnpicked } from '@/libs/shipments'
 import Shipment from '@/db/models/Shipment'
 
 // Changing an Order's lines after it exists: quantities, removing and
@@ -86,15 +86,33 @@ async function lineDescription( orderId, productId, transaction )
   return joinDescriptions( rows.map( r => r.description ) )
 }
 
+// Makes room for `amount` more of a product to be off the Order's
+// Shipments, taking it off their unpicked, unpacked lines (freeUnpicked())
+// - or throws, saying how much is picked or packed and so has to stay.
+async function unship( orderId, product, amount, transaction )
+{
+  if( amount <= 0 )
+    return
+
+  const freed = await freeUnpicked( orderId, product.id, amount, transaction )
+
+  if( freed < amount )
+  {
+    const held = (await allocatedByProduct( orderId, transaction )).get( product.id ) ?? 0
+
+    throw new Error( `${what( product )}: ${held} ${held === 1 ? 'is' : 'are'} picked or packed on shipments - un-pick ${held === 1 ? 'it' : 'them'} (undoing Packing first) to change that` )
+  }
+}
+
 // Sets one product's quantity on an Order (0 removes the line), adding
-// Design-phase Pieces or removing the least advanced ones to match - never
-// below what's on its Shipments, nor removing a Piece a Shipment claimed.
+// Design-phase Pieces or removing the least advanced ones to match. Going
+// below what's on its Shipments takes the difference off their unpicked
+// parts first; what's picked or packed has to stay.
 async function setLine( orderId, product, quantity, transaction )
 {
   const shipping = (await allocatedByProduct( orderId, transaction )).get( product.id ) ?? 0
 
-  if( quantity < shipping )
-    throw new Error( `${what( product )}: ${shipping} ${shipping === 1 ? 'is' : 'are'} on shipments - take ${shipping === 1 ? 'it' : 'them'} off first` )
+  await unship( orderId, product, shipping - quantity, transaction )
 
   const description = await lineDescription( orderId, product.id, transaction )
 
@@ -148,8 +166,9 @@ export async function removeOrderLines( orderId, productIds )
 
     const allocated = await allocatedByProduct( orderId, transaction )
 
-    if( productIds.some( id => allocated.get( Number( id ) ) ) )
-      throw new Error( 'Some of those products are on shipments - take them off first' )
+    for( const id of productIds )
+      if( allocated.get( Number( id ) ) )
+        await unship( orderId, await Product.findByPk( id, {transaction} ) ?? {id: Number( id )}, allocated.get( Number( id ) ), transaction )
 
     await OrderProduct.destroy( {where: {orderId, productId: productIds}, transaction} )
     await Piece.destroy( {where: {orderId, productId: productIds}, transaction} )
@@ -203,10 +222,8 @@ export async function splitOrder( orderId, moves )
       if( quantity > line.quantity )
         throw new Error( `${what( line.product )}: only ${line.quantity} on this order` )
 
-      const shipping = allocated.get( line.product.id ) ?? 0
-
-      if( quantity > line.quantity - shipping )
-        throw new Error( `${what( line.product )}: ${shipping} of it ${shipping === 1 ? 'is' : 'are'} on shipments, so only ${line.quantity - shipping} can move` )
+      // What isn't free comes off its Shipments' unpicked parts first
+      await unship( orderId, line.product, quantity - (line.quantity - (allocated.get( line.product.id ) ?? 0)), transaction )
     }
 
     const moved = moving.reduce( (n, m) => n + m.quantity, 0 )

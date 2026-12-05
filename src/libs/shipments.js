@@ -333,6 +333,63 @@ async function trimToPicked( shipment, lines, transaction )
   }
 }
 
+// Takes up to `amount` of a product off the Order's unpacked Shipments -
+// only what's not been picked, newest Shipment first - so its Order can
+// carry less of it: a built product's least advanced claimed Pieces are
+// unclaimed (the Ready ones its picking needs stay), a line left with
+// nothing goes, and so does a Shipment left with no lines. Runs in the
+// caller's transaction (libs/orderLines.js). -> how much it took off.
+export async function freeUnpicked( orderId, productId, amount, transaction )
+{
+  const shipments = await Shipment.findAll( {
+    where: {orderId, packedAt: null},
+    order: [['id', 'DESC']],
+    transaction,
+    lock: transaction.LOCK.UPDATE,
+  } )
+
+  let freed = 0
+
+  for( const shipment of shipments )
+  {
+    if( freed >= amount )
+      break
+
+    const line = await ShipmentLine.findOne( {where: {shipmentId: shipment.id, productId}, include: Product, transaction} )
+
+    if( !line )
+      continue
+
+    const quantity = Number( line.quantity )
+    const taking = Math.min( amount - freed, quantity - Number( line.picked ) )
+
+    if( taking <= 0 )
+      continue
+
+    if( makesPieces( line.Product ) )
+    {
+      const claimed = await Piece.findAll( {where: {shipmentId: shipment.id, productId}, transaction} )
+      const release = claimed.sort( mostAdvancedFirst ).reverse().slice( 0, taking ).map( p => p.id )
+
+      await Piece.update( {shipmentId: null}, {where: {id: release}, transaction} )
+    }
+
+    if( quantity - taking > 0 )
+      await line.update( {quantity: quantity - taking}, {transaction} )
+    else
+      await line.destroy( {transaction} )
+
+    freed += taking
+
+    if( await ShipmentLine.count( {where: {shipmentId: shipment.id}, transaction} ) )
+      await syncPicked( shipment, transaction )
+    else
+      await shipment.destroy( {transaction} )
+  }
+
+  return freed
+}
+
 // Only until it's packed; anything picked goes back into Stock.
 export async function deleteShipment( id )
 {
