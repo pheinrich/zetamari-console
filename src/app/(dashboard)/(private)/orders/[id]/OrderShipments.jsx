@@ -29,7 +29,6 @@ import { useConfirm } from '@/contexts/confirmContext'
 import NumberSpinner from '@/components/NumberSpinner'
 import { SortHeader, useSort } from '@/components/sortable'
 import tableStyles from '@core/styles/table.module.css'
-import { unitInputProps } from '@/utils/units'
 import MarkShipmentDialog from '../../shipments/MarkShipmentDialog'
 import {
   CARRIER_MODES, SHIPMENT_STEPS, STEP_COLORS, TRANSPORT_MODES, TRANSPORT_MODE_LABELS, addressLines, whyNotMark,
@@ -39,8 +38,6 @@ const ADDRESS_FIELDS = [
   ['name', 'Name'], ['company', 'Company'], ['street1', 'Street'], ['street2', 'Street (2)'],
   ['city', 'City'], ['state', 'State'], ['postalCode', 'Postal code'], ['country', 'Country'],
 ]
-
-const when = at => at ? new Date( at ).toLocaleString( 'en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'} ) : null
 
 // How a Shipment's products sort, column by column
 const SHIPMENT_LINE_SORTS = {
@@ -56,17 +53,18 @@ const FULFILLMENT_TEXT = {
   'in fulfillment': 'Being fulfilled',
 }
 
-// An Order's Shipments - see CONTEXT.md's Shipment entry. Picking is
-// done row by row - each product's pick count stepped up as it's
-// collected, and Picking is done once every row is fully picked - then
-// Packing, Paperwork and Hand-off a step at a time, the last undoable.
-// Its products change, and it can be deleted, only until it's packed.
+// An Order's Shipments - see CONTEXT.md's Shipment entry. A new one
+// carries everything the Order has left; picking is done row by row -
+// each product's pick count stepped up as it's collected - and packing
+// it trims it to what was picked, leaving the rest for another. Then
+// Paperwork and Hand-off a step at a time, the last undoable. Its
+// ship-to, transport, carrier and tracking are edited in place.
 export default function OrderShipments( {order} )
 {
   const router = useRouter()
   const confirm = useConfirm()
   const [isPending, startTransition] = useTransition()
-  const [editing, setEditing] = useState( null )   // null, 'new', or a Shipment
+  const [addressing, setAddressing] = useState( null )   // the Shipment whose ship-to is being edited
   const [marking, setMarking] = useState( null )   // {shipment, step} being marked done
   const [, startRefresh] = useTransition()
 
@@ -92,7 +90,7 @@ export default function OrderShipments( {order} )
         toast.success( typeof success === 'function' ? success( result ) : success )
 
       announceNavCountsChanged()
-      setEditing( null )
+      setAddressing( null )
       setMarking( null )
       router.refresh()
     } )
@@ -127,7 +125,7 @@ export default function OrderShipments( {order} )
           <Button
             variant='outlined'
             disabled={isPending || !left}
-            onClick={() => setEditing( 'new' )}
+            onClick={() => act( () => createShipment( order.id, {} ), r => `Created Shipment #${r.shipmentId}` )}
             startIcon={<i className='ri-add-line' />}
           >
             New shipment
@@ -144,7 +142,8 @@ export default function OrderShipments( {order} )
             onPick={pick}
             onAdvance={step => setMarking( {shipment, step} )}
             onRevert={() => act( () => revertShipment( shipment.id ), r => `Shipment #${shipment.id}: back to ${r.step}` )}
-            onEdit={() => setEditing( shipment )}
+            onEditAddress={() => setAddressing( shipment )}
+            onUpdate={fields => act( () => updateShipment( shipment.id, fields ) )}
             onDelete={() => remove( shipment )}
           />
         ) )}
@@ -161,32 +160,31 @@ export default function OrderShipments( {order} )
         )}
       >
         When was it {marking?.step.action.toLowerCase()}?
+        {marking && !marking.shipment.packedAt && marking.shipment.Lines.some( l => l.picked < l.quantity ) && (
+          <> Whatever hasn&#39;t been picked comes off this shipment, left for another.</>
+        )}
       </MarkShipmentDialog>
-      <ShipmentDialog
-        open={editing !== null}
-        order={order}
-        shipment={editing === 'new' ? null : editing}
+      <AddressDialog
+        open={addressing !== null}
+        shipment={addressing}
         disabled={isPending}
-        onClose={() => setEditing( null )}
-        onSave={fields => editing === 'new'
-          ? act( () => createShipment( order.id, fields ), r => `Created Shipment #${r.shipmentId}` )
-          : act( () => updateShipment( editing.id, fields ), `Updated Shipment #${editing.id}` )}
+        onClose={() => setAddressing( null )}
+        onSave={shipTo => act( () => updateShipment( addressing.id, {shipTo} ), `Updated Shipment #${addressing.id}'s ship-to` )}
       />
     </Card>
   )
 }
 
-function ShipmentPanel( {shipment, disabled, onPick, onAdvance, onRevert, onEdit, onDelete} )
+function ShipmentPanel( {shipment, disabled, onPick, onAdvance, onRevert, onEditAddress, onUpdate, onDelete} )
 {
   const index = SHIPMENT_STEPS.findIndex( s => s.step === shipment.step )
-  const next = SHIPMENT_STEPS[index]?.step === 'Picking' ? null : SHIPMENT_STEPS[index]   // Picking is done by the rows
-  const blocked = next && whyNotMark( shipment, next.step )   // e.g. no transport mode yet, for Paperwork
+  const next = SHIPMENT_STEPS[index]?.step === 'Picking' ? SHIPMENT_STEPS[1] : SHIPMENT_STEPS[index]   // Picking is done by the rows
+  const blocked = next && whyNotMark( shipment, next.step )   // e.g. nothing picked yet, or no transport mode for Paperwork
   const last = SHIPMENT_STEPS.filter( s => shipment[s.doneAt] ).at( -1 )
   const undo = last?.step === 'Picking' ? null : last   // un-picking is unchecking
   const pickable = !shipment.packedAt
   const pickedRows = shipment.Lines.filter( l => l.picked >= l.quantity ).length
   const shipTo = addressLines( shipment.shipTo )
-  const carrier = [shipment.carrier, shipment.service].filter( Boolean ).join( ' · ' )
   const {sorted, sort, onSort} = useSort( shipment.Lines, SHIPMENT_LINE_SORTS )
 
   return (
@@ -200,7 +198,7 @@ function ShipmentPanel( {shipment, disabled, onPick, onAdvance, onRevert, onEdit
         <div className='flex items-center gap-1'>
           {shipment.step === 'Picking' && (
             <Typography variant='body2' color='text.secondary' className='mie-2'>
-              {pickedRows} of {shipment.Lines.length} picked - count products off as you collect them
+              {pickedRows} of {shipment.Lines.length} picked - whatever isn&#39;t picked when it&#39;s packed is left for another shipment
             </Typography>
           )}
           {next && (
@@ -221,13 +219,6 @@ function ShipmentPanel( {shipment, disabled, onPick, onAdvance, onRevert, onEdit
               </span>
             </Tooltip>
           )}
-          <Tooltip title='Edit'>
-            <span>
-              <IconButton size='small' disabled={disabled} onClick={onEdit}>
-                <i className='ri-edit-box-line text-[22px] text-textSecondary' />
-              </IconButton>
-            </span>
-          </Tooltip>
           {!shipment.packedAt && (
             <Tooltip title='Delete'>
               <span>
@@ -265,25 +256,38 @@ function ShipmentPanel( {shipment, disabled, onPick, onAdvance, onRevert, onEdit
         </table>
       </div>
 
-      <div className='flex flex-wrap gap-x-10 gap-y-3'>
+      <div className='flex flex-wrap items-start gap-x-10 gap-y-3'>
         <div className='flex flex-col'>
-          <Typography variant='body2' color='text.secondary'>Ship to</Typography>
+          <div className='flex items-center gap-1'>
+            <Typography variant='body2' color='text.secondary'>Ship to</Typography>
+            <Tooltip title='Edit ship-to'>
+              <span>
+                <IconButton size='small' disabled={disabled} onClick={onEditAddress} aria-label='Edit ship-to'>
+                  <i className='ri-pencil-line text-base text-textSecondary' />
+                </IconButton>
+              </span>
+            </Tooltip>
+          </div>
           {shipTo.length ? shipTo.map( (line, i) => <Typography key={i}>{line}</Typography> ) : <Typography>—</Typography>}
         </div>
+        <TextField
+          select
+          size='small'
+          label='Transport'
+          value={shipment.transportMode ?? ''}
+          disabled={disabled}
+          onChange={e => onUpdate( {transportMode: e.target.value || null} )}
+          sx={{minInlineSize: 180}}
+        >
+          <MenuItem value=''>Not decided yet</MenuItem>
+          {TRANSPORT_MODES.map( m => <MenuItem key={m} value={m}>{TRANSPORT_MODE_LABELS[m]}</MenuItem> )}
+        </TextField>
         {CARRIER_MODES.has( shipment.transportMode ) && (
-          <div className='flex flex-col'>
-            <Typography variant='body2' color='text.secondary'>Carrier</Typography>
-            <Typography>{carrier || '—'}</Typography>
-            {shipment.tracking && <Typography>Tracking {shipment.tracking}</Typography>}
-          </div>
+          <>
+            <CommitField label='Carrier' value={shipment.carrier} disabled={disabled} onCommit={carrier => onUpdate( {carrier} )} />
+            <CommitField label='Tracking number' value={shipment.tracking} disabled={disabled} onCommit={tracking => onUpdate( {tracking} )} />
+          </>
         )}
-        <div className='flex flex-col'>
-          <Typography variant='body2' color='text.secondary'>Progress</Typography>
-          {SHIPMENT_STEPS.filter( s => shipment[s.doneAt] ).map( s => (
-            <Typography key={s.step}>{s.action} {when( shipment[s.doneAt] )}</Typography>
-          ) )}
-          {!shipment.pickedAt && <Typography>Created {shipment.createdOn}</Typography>}
-        </div>
         {shipment.notes && (
           <div className='flex flex-col max-is-[480px]'>
             <Typography variant='body2' color='text.secondary'>Notes</Typography>
@@ -292,6 +296,38 @@ function ShipmentPanel( {shipment, disabled, onPick, onAdvance, onRevert, onEdit
         )}
       </div>
     </div>
+  )
+}
+
+// A text field saved on leaving it, or on Enter, when it changed; Escape
+// puts back what's stored.
+function CommitField( {label, value, disabled, onCommit} )
+{
+  const [text, setText] = useState( value ?? '' )
+
+  useEffect( () => setText( value ?? '' ), [value] )
+
+  function commit()
+  {
+    if( text.trim() !== (value ?? '').trim() )
+      onCommit( text.trim() )
+  }
+
+  return (
+    <TextField
+      size='small'
+      label={label}
+      value={text}
+      disabled={disabled}
+      onChange={e => setText( e.target.value )}
+      onBlur={commit}
+      onKeyDown={e => {
+        if( e.key === 'Enter' )
+          e.currentTarget.querySelector( 'input' )?.blur()
+        else if( e.key === 'Escape' )
+          setText( value ?? '' )
+      }}
+    />
   )
 }
 
@@ -370,151 +406,29 @@ function PickCounter( {line, disabled, onPick} )
   )
 }
 
-// Creating a Shipment (products, how it travels, notes - its ship-to and
-// carrier start from the channel order or customer) or editing one (all
-// of it; products only until it's packed).
-function ShipmentDialog( {open, order, shipment, disabled, onClose, onSave} )
+// A Shipment's ship-to, field by field.
+function AddressDialog( {open, shipment, disabled, onClose, onSave} )
 {
-  const creating = !shipment
-  const locked = !!shipment?.packedAt
-  const [quantities, setQuantities] = useState( {} )
-  const [fields, setFields] = useState( {} )
   const [shipTo, setShipTo] = useState( {} )
 
-  // What each product could ship on this Shipment: what's left, plus what it already carries
-  const available = Object.fromEntries( order.lines.map( l => {
-    const own = shipment?.Lines.find( s => s.productId === l.productId )?.quantity ?? 0
-
-    return [l.productId, Number( l.quantity ) - (order.fulfillment.allocated[l.productId] ?? 0) + own]
-  } ) )
-
   useEffect( () => {
-    if( !open )
-      return
-
-    setQuantities( Object.fromEntries( order.lines.map( l => [
-      l.productId,
-      String( shipment ? (shipment.Lines.find( s => s.productId === l.productId )?.quantity ?? 0) : available[l.productId] ),
-    ] ) ) )
-
-    setFields( {
-      transportMode: shipment?.transportMode ?? '',
-      carrier: shipment?.carrier ?? '',
-      service: shipment?.service ?? '',
-      tracking: shipment?.tracking ?? '',
-      notes: shipment?.notes ?? '',
-    } )
-
-    setShipTo( shipment?.shipTo ?? {} )
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    if( open )
+      setShipTo( shipment?.shipTo ?? {} )
   }, [open, shipment] )
 
-  const shippable = order.lines.filter( l => available[l.productId] > 0 )
-
-  const {sorted, sort, onSort} = useSort( shippable, {
-    sku: l => l.Product?.sku,
-    product: l => l.Product?.name,
-    available: l => available[l.productId],
-  } )
-
-  const set = key => e => setFields( f => ({...f, [key]: e.target.value}) )
-  const lines = order.lines.map( l => ({productId: l.productId, quantity: Number( quantities[l.productId] || 0 )}) )
-  const anything = lines.some( l => l.quantity > 0 )
-
-  function save()
-  {
-    const out = {notes: fields.notes}
-
-    // Left undecided on a new one, the server picks: carrier pickup when
-    // its channel order names a carrier (libs/shipments.js's defaults())
-    if( fields.transportMode || !creating )
-      out.transportMode = fields.transportMode || null
-
-    if( !locked )
-      out.lines = lines.filter( l => l.quantity > 0 )
-
-    if( !creating )
-      Object.assign( out, {carrier: fields.carrier, service: fields.service, tracking: fields.tracking, shipTo} )
-
-    onSave( out )
-  }
-
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
-      <DialogTitle>{creating ? 'New shipment' : `Shipment #${shipment.id}`}</DialogTitle>
-      <DialogContent className='flex flex-col gap-5'>
-        <div className='overflow-x-auto'>
-          <table className={tableStyles.table}>
-            <thead>
-              <tr>
-                <SortHeader id='sku' sort={sort} onSort={onSort}>SKU</SortHeader>
-                <SortHeader id='product' sort={sort} onSort={onSort}>Product</SortHeader>
-                <SortHeader id='available' sort={sort} onSort={onSort}>Available</SortHeader>
-                <th>Ship</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.map( l => (
-                <tr key={l.productId}>
-                  <td className='whitespace-nowrap'>{l.Product?.sku}</td>
-                  <td className='whitespace-normal'>{l.Product?.name}</td>
-                  <td>{available[l.productId]}</td>
-                  <td>
-                    <TextField
-                      size='small'
-                      type='number'
-                      value={quantities[l.productId] ?? ''}
-                      disabled={locked}
-                      onChange={e => setQuantities( q => ({...q, [l.productId]: e.target.value}) )}
-                      slotProps={{
-                        htmlInput: {min: 0, max: available[l.productId], step: l.makesPieces ? 1 : 'any', 'aria-label': 'Quantity to ship'},
-                        input: unitInputProps( l.Product?.units || 'each' ),
-                      }}
-                      sx={{inlineSize: 150}}
-                    />
-                  </td>
-                </tr>
-              ) )}
-            </tbody>
-          </table>
-          {locked && <Typography variant='body2' color='text.secondary' className='mbs-2'>Already packed - undo Packing to change its products.</Typography>}
+    <Dialog open={open} onClose={onClose} maxWidth='sm' fullWidth>
+      <DialogTitle>{shipment && `Shipment #${shipment.id}: ship to`}</DialogTitle>
+      <DialogContent>
+        <div className='grid grid-cols-1 gap-4 pbs-2 sm:grid-cols-2'>
+          {ADDRESS_FIELDS.map( ([key, label]) => (
+            <TextField key={key} size='small' label={label} value={shipTo[key] ?? ''} onChange={e => setShipTo( a => ({...a, [key]: e.target.value}) )} />
+          ) )}
         </div>
-
-        <TextField select size='small' label='Transport' value={fields.transportMode ?? ''} onChange={set( 'transportMode' )} className='max-is-[260px]'>
-          <MenuItem value=''>{creating ? 'Carrier pickup if the channel names a carrier' : 'Not decided yet'}</MenuItem>
-          {TRANSPORT_MODES.map( m => <MenuItem key={m} value={m}>{TRANSPORT_MODE_LABELS[m]}</MenuItem> )}
-        </TextField>
-
-        {!creating && CARRIER_MODES.has( fields.transportMode ) && (
-          <div className='flex flex-wrap gap-4'>
-            <TextField size='small' label='Carrier' value={fields.carrier ?? ''} onChange={set( 'carrier' )} />
-            <TextField size='small' label='Service' value={fields.service ?? ''} onChange={set( 'service' )} />
-            <TextField size='small' label='Tracking number' value={fields.tracking ?? ''} onChange={set( 'tracking' )} />
-          </div>
-        )}
-
-        {!creating && (
-          <div className='flex flex-col gap-3'>
-            <Typography variant='body2' color='text.secondary'>Ship to</Typography>
-            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-              {ADDRESS_FIELDS.map( ([key, label]) => (
-                <TextField key={key} size='small' label={label} value={shipTo[key] ?? ''} onChange={e => setShipTo( a => ({...a, [key]: e.target.value}) )} />
-              ) )}
-            </div>
-          </div>
-        )}
-
-        {creating && (
-          <Typography variant='body2' color='text.secondary'>
-            Ship-to and carrier start from the channel order (or the customer) - edit the shipment to change them.
-          </Typography>
-        )}
-
-        <TextField size='small' label='Notes' multiline minRows={2} value={fields.notes ?? ''} onChange={set( 'notes' )} />
       </DialogContent>
       <DialogActions>
         <Button color='secondary' onClick={onClose}>Cancel</Button>
-        <Button variant='contained' disabled={disabled || (!locked && !anything)} onClick={save}>{creating ? 'Create' : 'Save'}</Button>
+        <Button variant='contained' disabled={disabled} onClick={() => onSave( shipTo )}>Save</Button>
       </DialogActions>
     </Dialog>
   )

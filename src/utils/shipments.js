@@ -45,8 +45,9 @@ export function shipmentStep( shipment )
 export const MARKABLE_STEPS = SHIPMENT_STEPS.slice( 1 )
 
 // Why `shipment` can't be marked as having done `step` (with every step
-// before it not yet done), or null if it can: it must be picked, not
-// already past that step, and - when that takes it through Paperwork -
+// before it not yet done), or null if it can: something on it must be
+// picked (packing trims it to that - libs/shipments.js), it mustn't be
+// past that step already, and - when that takes it through Paperwork -
 // have a transport mode, and a carrier for the carrier modes. The server
 // checks the same (libs/shipments.js's markShipment()).
 export function whyNotMark( shipment, step )
@@ -59,8 +60,8 @@ export function whyNotMark( shipment, step )
   if( shipment[SHIPMENT_STEPS[target].doneAt] )
     return `Already ${SHIPMENT_STEPS[target].action.toLowerCase()}`
 
-  if( !shipment.pickedAt )
-    return 'Its products haven\'t all been picked'
+  if( !shipment.pickedAt && !(shipment.Lines ?? []).some( l => Number( l.picked ) > 0 ) )
+    return 'Nothing has been picked yet'
 
   if( target >= 2 && !shipment.documentedAt )
   {

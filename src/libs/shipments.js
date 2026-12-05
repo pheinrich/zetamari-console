@@ -27,9 +27,11 @@ import { SHIPMENT_STEPS, TRANSPORT_MODES, carrierOf, lastDoneAt, whyNotMark } fr
 // - Picking is done line by line (ShipmentLine.picked): each change takes
 //   that much out of Stock (where tracked), or puts it back. Picking is
 //   done - pickedAt set - exactly while every line is fully picked.
-// - Its products can only change, and it can only be deleted, until it's
-//   packed; whatever was picked of a product it no longer carries goes
-//   back into Stock.
+// - A new Shipment carries everything its Order has left; what's picked
+//   decides what ships. Packing it trims it to what was picked - the
+//   rest goes back to being unshipped (its Pieces unclaimed), left for
+//   another Shipment. It can only be deleted until it's packed; whatever
+//   was picked goes back into Stock.
 //
 // Each runs in a transaction and throws an Error a person can read.
 
@@ -124,6 +126,31 @@ async function checkLines( orderId, requested, transaction )
     throw new Error( 'Choose something to ship' )
 
   return checked
+}
+
+// Everything the Order has left off its Shipments, as checkLines() takes
+// it - a built product no more than its unclaimed Pieces.
+async function everythingLeft( orderId, transaction )
+{
+  const lines = await orderLines( orderId, transaction )
+  const allocated = await allocatedByProduct( orderId, transaction )
+  const left = []
+
+  for( const {product, quantity} of lines.values() )
+  {
+    let n = quantity - (allocated.get( product.id ) ?? 0)
+
+    if( makesPieces( product ) )
+      n = Math.min( Math.floor( n ), await Piece.count( {where: {orderId, productId: product.id, shipmentId: null}, transaction} ) )
+
+    if( n > 0 )
+      left.push( {productId: product.id, quantity: n} )
+  }
+
+  if( !left.length )
+    throw new Error( 'Nothing is left to ship on this order' )
+
+  return left
 }
 
 // Stores the lines, claiming Pieces for the built products.
@@ -222,8 +249,9 @@ async function defaults( order, transaction )
 }
 
 // `fields`: {lines: [{productId, quantity}], transportMode, carrier,
-// service, tracking, shipTo, notes} - details left out are filled from
-// defaults(). -> the new Shipment's id.
+// service, tracking, shipTo, notes} - without lines it carries everything
+// the Order has left; details left out are filled from defaults().
+// -> the new Shipment's id.
 export async function createShipment( orderId, fields )
 {
   return sequelize.transaction( async transaction => {
@@ -233,7 +261,7 @@ export async function createShipment( orderId, fields )
       throw new Error( `No such order #${orderId}` )
 
     const {lines: requested, ...rest} = fields
-    const lines = await checkLines( order.id, requested, transaction )
+    const lines = await checkLines( order.id, requested ?? await everythingLeft( order.id, transaction ), transaction )
 
     const shipment = await Shipment.create( {
       orderId: order.id,
@@ -266,54 +294,43 @@ async function readyPieces( shipmentId, productId, transaction )
   return Piece.count( {where: {shipmentId, productId, phase: 'Ready'}, transaction} )
 }
 
-// Changes a Shipment's details, and its products when `fields.lines` is
-// given (only until it's packed). What was picked of a product it still
-// carries stays picked (up to its new quantity, and the Pieces Ready);
-// anything picked beyond that goes back into Stock.
+// Changes a Shipment's details (not its products - picking decides those).
 export async function updateShipment( id, fields )
 {
   return sequelize.transaction( async transaction => {
     const shipment = await lockShipment( id, transaction )
-    const {lines, ...rest} = fields
 
-    if( lines !== undefined )
+    await shipment.update( details( fields ), {transaction} )
+  } )
+}
+
+// Trims a Shipment being packed to what was picked: a partly picked line
+// drops to its picked count (a built one keeping its Ready Pieces), an
+// unpicked one goes - either way the rest is unshipped again, its Pieces
+// unclaimed.
+async function trimToPicked( shipment, lines, transaction )
+{
+  for( const line of lines )
+  {
+    const picked = Number( line.picked )
+
+    if( picked >= Number( line.quantity ) )
+      continue
+
+    if( makesPieces( line.Product ) )
     {
-      if( shipment.packedAt )
-        throw new Error( 'Its products can\'t change once it\'s packed - undo Packing first' )
+      const claimed = await Piece.findAll( {where: {shipmentId: shipment.id, productId: line.productId}, transaction} )
+      const release = claimed.sort( mostAdvancedFirst ).slice( picked ).map( p => p.id )
 
-      await Order.findByPk( shipment.orderId, {transaction, lock: transaction.LOCK.UPDATE} )
-
-      const before = await ShipmentLine.findAll( {where: {shipmentId: id}, transaction} )
-      const pickedBefore = new Map( before.map( l => [l.productId, Number( l.picked )] ) )
-
-      await releaseLines( shipment, transaction )
-      await addLines( shipment, await checkLines( shipment.orderId, lines, transaction ), transaction )
-
-      for( const line of await ShipmentLine.findAll( {where: {shipmentId: id}, include: Product, transaction} ) )
-      {
-        const had = pickedBefore.get( line.productId ) ?? 0
-        const cap = makesPieces( line.Product ) ? await readyPieces( id, line.productId, transaction ) : Infinity
-        const keep = Math.min( had, Number( line.quantity ), cap )
-
-        pickedBefore.delete( line.productId )
-
-        if( keep )
-          await line.update( {picked: keep}, {transaction} )
-
-        if( had > keep )
-          await adjustStock( line.productId, had - keep, transaction )
-      }
-
-      // Products it no longer carries: whatever was picked goes back
-      for( const [productId, had] of pickedBefore )
-        if( had )
-          await adjustStock( productId, had, transaction )
-
-      await syncPicked( shipment, transaction )
+      if( release.length )
+        await Piece.update( {shipmentId: null}, {where: {id: release}, transaction} )
     }
 
-    await shipment.update( details( rest ), {transaction} )
-  } )
+    if( picked )
+      await line.update( {quantity: picked}, {transaction} )
+    else
+      await line.destroy( {transaction} )
+  }
 }
 
 // Only until it's packed; anything picked goes back into Stock.
@@ -431,24 +448,30 @@ function doneAtTime( shipment, at )
 
 // Marks the Shipment as having done `step` (by default its next one) at
 // `at` (by default now), along with any step before it not yet done - not
-// Picking, which is done line by line (setLinePicked()). Paperwork needs
+// Picking alone, which is done line by line (setLinePicked()). Packing
+// needs something picked, and trims it to that (trimToPicked()), marking
+// Picking done with it. Paperwork needs
 // a transport mode (and a carrier, for the carrier modes) - see
 // whyNotMark(). -> the step marked.
 export async function markShipment( id, step, at )
 {
   return sequelize.transaction( async transaction => {
     const shipment = await lockShipment( id, transaction )
-    const target = step ?? SHIPMENT_STEPS.find( s => !shipment[s.doneAt] )?.step
+    const lines = await ShipmentLine.findAll( {where: {shipmentId: id}, include: Product, transaction} )
+    const target = step ?? SHIPMENT_STEPS.find( s => !shipment[s.doneAt] && s.step !== 'Picking' )?.step
 
     if( !target )
       throw new Error( 'This shipment has already been handed off' )
 
-    const reason = whyNotMark( shipment, target )
+    const reason = whyNotMark( {...shipment.get(), Lines: lines}, target )
 
     if( reason )
       throw new Error( reason )
 
     const when = doneAtTime( shipment, at )
+
+    if( !shipment.packedAt )
+      await trimToPicked( shipment, lines, transaction )
     const through = SHIPMENT_STEPS.slice( 0, SHIPMENT_STEPS.findIndex( s => s.step === target ) + 1 )
 
     await shipment.update( Object.fromEntries( through.filter( s => !shipment[s.doneAt] ).map( s => [s.doneAt, when] ) ), {transaction} )
