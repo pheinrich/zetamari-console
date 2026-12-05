@@ -235,9 +235,9 @@ export default function OrderLinesTable( {order, products} )
                 </td>
                 <td className='whitespace-nowrap'>{line.Product?.sku}</td>
                 <td className='min-is-[240px] max-is-[560px] whitespace-normal'>
-                  <ProductCell product={line.Product} sku={false} />
+                  <ProductCell product={line.Product} sku={false} description={false} />
                   <LineDescriptionField
-                    value={line.description}
+                    value={line.description ?? line.Product?.description}
                     disabled={isPending}
                     onCommit={text => act( () => setOrderLineDescription( order.id, line.productId, text ) )}
                   />
@@ -407,9 +407,9 @@ function PhasesButton( {line} )
 }
 
 // Name (linked) and SKU - unless the table has a SKU column of its own -
-// with the product's description beneath, smaller, and wrapping rather
-// than widening the row.
-export function ProductCell( {product, sku = true} )
+// with the product's description beneath (unless the row edits one of its
+// own), smaller, and wrapping rather than widening the row.
+export function ProductCell( {product, sku = true, description = true} )
 {
   if( !product )
     return <Typography color='text.secondary'>Unknown product</Typography>
@@ -420,7 +420,7 @@ export function ProductCell( {product, sku = true} )
         <Link href={`/products/${product.id}`} onClick={e => e.stopPropagation()}>{product.name}</Link>
         {sku && <Typography component='span' variant='body2' color='text.secondary'>{product.sku}</Typography>}
       </div>
-      {product.description && (
+      {description && product.description && (
         <Typography variant='body2' color='text.secondary' className='break-words'>{product.description}</Typography>
       )}
     </div>

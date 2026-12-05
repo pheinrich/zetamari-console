@@ -183,8 +183,8 @@ export default function OrderForm( {customerOptions, productOptions} )
                     <tr key={line.product.id}>
                       <td />
                       <td className='min-is-[240px] max-is-[560px] whitespace-normal'>
-                        <ProductCell product={line.product} />
-                        <LineDescriptionField value={line.description} onChange={text => setDescription( line.product.id, text )} />
+                        <ProductCell product={line.product} description={false} />
+                        <LineDescriptionField value={line.description ?? line.product.description} onChange={text => setDescription( line.product.id, text )} />
                       </td>
                       <td>
                         <QuantitySpinner
