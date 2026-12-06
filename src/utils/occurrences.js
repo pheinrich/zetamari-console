@@ -95,3 +95,80 @@ export function templateOccurrences( template, startDate )
 
   return template.days.map( (day, i) => ({...day, date: format( addDays( first, i ), 'yyyy-MM-dd' )}) )
 }
+
+// The month view's class bars: a Live Class's occurrences on consecutive
+// days (each starting and ending on the same day) join into one run,
+// cut into pieces at week boundaries - `firstDay` is the calendar's
+// first day of the week, 0 = Sunday - as a month grid draws a multi-day
+// entry one week row at a time. -> {pieces, rest}: each piece is
+// {liveClass, first (is it the run's first piece), occurrences}; `rest`
+// is every occurrence not in a run of two or more days.
+export function classRuns( basicEvents, firstDay = 0 )
+{
+  const runs = []
+  const rest = []
+  const byClass = new Map()
+
+  for( const e of basicEvents )
+  {
+    const {date, endDays} = splitOccurrence( e )
+
+    if( !e.LiveClass || endDays )
+    {
+      rest.push( e )
+      continue
+    }
+
+    if( !byClass.has( e.LiveClass.id ) )
+      byClass.set( e.LiveClass.id, [] )
+
+    byClass.get( e.LiveClass.id ).push( {e, date} )
+  }
+
+  for( const items of byClass.values() )
+  {
+    items.sort( (a, b) => new Date( a.e.startDatetime ) - new Date( b.e.startDatetime ) )
+
+    let run = []
+
+    for( const item of items )
+    {
+      const prev = run[run.length - 1]
+
+      if( prev && format( addDays( parseISO( prev.date ), 1 ), 'yyyy-MM-dd' ) !== item.date )
+      {
+        runs.push( run )
+        run = []
+      }
+
+      run.push( item )
+    }
+
+    runs.push( run )
+  }
+
+  const pieces = []
+
+  for( const run of runs )
+  {
+    if( run.length < 2 )
+    {
+      rest.push( ...run.map( item => item.e ) )
+      continue
+    }
+
+    let piece = null
+
+    run.forEach( (item, i) => {
+      if( !piece || parseISO( item.date ).getDay() === firstDay )
+      {
+        piece = {liveClass: run[0].e.LiveClass, first: 0 === i, occurrences: []}
+        pieces.push( piece )
+      }
+
+      piece.occurrences.push( item.e )
+    } )
+  }
+
+  return {pieces, rest}
+}

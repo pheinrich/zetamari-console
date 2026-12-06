@@ -1,10 +1,12 @@
 'use client'
 
 import { forwardRef, useEffect, useMemo, useRef, useState, useTransition } from 'react'
+
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 
 import { toast } from 'react-toastify'
+import { addDays, format, parseISO } from 'date-fns'
 
 import 'bootstrap-icons/font/bootstrap-icons.css'
 import FullCalendar from '@fullcalendar/react'
@@ -34,12 +36,69 @@ import AppFullCalendar from '@/libs/styles/AppFullCalendar'
 import AppReactDatepicker from '@/libs/styles/AppReactDatepicker'
 import EventCalendarSidebar from './EventCalendarSidebar'
 import { useConfirm } from '@/contexts/confirmContext'
+import { classRuns, splitOccurrence } from '@/utils/occurrences'
 
 // The 6 colors AppFullCalendar.js's `.event-bg-*` classes style, doing
 // double duty as the "Event Filters" sidebar's calendar categories (see
 // EventCalendarSidebar.jsx) - there's no separate category concept,
 // BasicEvent.color already is one.
 const EVENT_COLORS = ['primary', 'secondary', 'success', 'error', 'warning', 'info']
+
+// Sunday - passed to FullCalendar and used to cut class runs (below) at
+// the same week boundaries its month grid wraps at
+const FIRST_DAY = 0
+
+const timeRange = e => `${format( new Date( e.startDatetime ), 'h:mm a' )} - ${format( new Date( e.endDatetime ), 'h:mm a' )}`
+
+function toFcEvent( e )
+{
+  return {
+    id: String( e.id ),
+    title: e.title,
+    start: e.startDatetime,
+    end: e.endDatetime,
+    extendedProps: {color: e.color},
+  }
+}
+
+// One week's piece of a class run (utils/occurrences.js classRuns) as a
+// single all-day bar across its days
+function runToFcEvent( {liveClass, first, occurrences} )
+{
+  const firstDate = splitOccurrence( occurrences[0] ).date
+  const lastDate = splitOccurrence( occurrences[occurrences.length - 1] ).date
+
+  return {
+    id: `run-${occurrences[0].id}`,
+    title: liveClass.name,
+    start: firstDate,
+    end: format( addDays( parseISO( lastDate ), 1 ), 'yyyy-MM-dd' ),
+    allDay: true,
+    extendedProps: {color: occurrences[0].color, run: {first, occurrences}},
+  }
+}
+
+// A class run's bar: the class's name (continued pieces mark themselves
+// as such), then each day's own title in a column under its day
+function RunContent( {title, run} )
+{
+  return (
+    <div className='fc-event-main-frame flex-col items-stretch'>
+      <Tooltip title={title} arrow>
+        <div className='fc-event-title font-semibold truncate'>{run.first ? title : `${title} (cont.)`}</div>
+      </Tooltip>
+      <div className='grid gap-2 mbs-1' style={{gridTemplateColumns: `repeat( ${run.occurrences.length}, minmax( 0, 1fr ) )`}}>
+        {run.occurrences.map( o => (
+          <Tooltip key={o.id} title={`${o.title} - ${timeRange( o )}`} arrow>
+            <div data-occurrence-id={o.id} className='fc-event-title whitespace-normal break-words' style={{lineHeight: 1.25}}>
+              {o.title}
+            </div>
+          </Tooltip>
+        ) )}
+      </div>
+    </div>
+  )
+}
 
 function toDate( value )
 {
@@ -109,6 +168,7 @@ export default function EventCalendar( {basicEvents, personOptions} )
   const [calendarApi, setCalendarApi] = useState( null )
   const [leftSidebarOpen, setLeftSidebarOpen] = useState( false )
   const [selectedColors, setSelectedColors] = useState( EVENT_COLORS )
+  const [viewType, setViewType] = useState( 'dayGridMonth' )
   const calendarRef = useRef()
   const mdAbove = useMediaQuery( theme => theme.breakpoints.up( 'md' ) )
 
@@ -130,15 +190,18 @@ export default function EventCalendar( {basicEvents, personOptions} )
     setSelectedColors( checked ? EVENT_COLORS : [] )
   }
 
-  const fcEvents = useMemo( () => basicEvents
-    .filter( e => selectedColors.includes( e.color ) )
-    .map( e => ({
-      id: String( e.id ),
-      title: e.title,
-      start: e.startDatetime,
-      end: e.endDatetime,
-      extendedProps: {color: e.color},
-    }) ), [basicEvents, selectedColors] )
+  // The month grid joins a class's consecutive days into one bar; the
+  // week/day time grids and the list keep each day's own timed entry
+  const fcEvents = useMemo( () => {
+    const shown = basicEvents.filter( e => selectedColors.includes( e.color ) )
+
+    if( 'dayGridMonth' !== viewType )
+      return shown.map( toFcEvent )
+
+    const {pieces, rest} = classRuns( shown, FIRST_DAY )
+
+    return [...pieces.map( runToFcEvent ), ...rest.map( toFcEvent )]
+  }, [basicEvents, selectedColors, viewType] )
 
   function updateDraft( patch )
   {
@@ -233,11 +296,13 @@ export default function EventCalendar( {basicEvents, personOptions} )
               },
             }}
             views={{week: {titleFormat: {year: 'numeric', month: 'short', day: 'numeric'}}}}
+            firstDay={FIRST_DAY}
             dayMaxEvents={3}
             navLinks
             events={fcEvents}
-            eventClassNames={arg => [`event-bg-${arg.event.extendedProps.color || 'primary'}`]}
-            eventContent={arg => (
+            datesSet={arg => setViewType( arg.view.type )}
+            eventClassNames={arg => [`event-bg-${arg.event.extendedProps.color || 'primary'}`, ...(arg.event.extendedProps.run ? ['class-run'] : [])]}
+            eventContent={arg => arg.event.extendedProps.run ? <RunContent title={arg.event.title} run={arg.event.extendedProps.run} /> : (
               <Tooltip title={arg.event.title} arrow>
                 <div className='fc-event-main-frame'>
                   <div className='fc-event-title-container'>
@@ -248,7 +313,10 @@ export default function EventCalendar( {basicEvents, personOptions} )
             )}
             dateClick={info => openAddDrawer( info.date )}
             eventClick={info => {
-              const event = basicEvents.find( e => String( e.id ) === info.event.id )
+              // A class run's bar opens the day clicked (its first, from the name)
+              const run = info.event.extendedProps.run
+              const id = run ? info.jsEvent.target.closest( '[data-occurrence-id]' )?.dataset.occurrenceId ?? String( run.occurrences[0].id ) : info.event.id
+              const event = basicEvents.find( e => String( e.id ) === id )
 
               if( event )
                 setDraft( draftFromBasicEvent( event ) )

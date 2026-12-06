@@ -252,6 +252,11 @@ const AppFullCalendar = styled('div')(({ theme }) => ({
       '&.fc-daygrid-event': {
         margin: 0,
         borderRadius: '500px'
+      },
+
+      // A class's consecutive days as one bar (EventCalendar.jsx): two lines or more
+      '&.fc-daygrid-event.class-run': {
+        borderRadius: theme.shape.borderRadius
       }
     },
     '& .fc-view-harness': {
