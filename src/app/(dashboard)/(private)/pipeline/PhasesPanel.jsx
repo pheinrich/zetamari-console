@@ -13,6 +13,9 @@ import CardContent from '@mui/material/CardContent'
 import Checkbox from '@mui/material/Checkbox'
 import Chip from '@mui/material/Chip'
 import IconButton from '@mui/material/IconButton'
+import ListItemText from '@mui/material/ListItemText'
+import Menu from '@mui/material/Menu'
+import MenuItem from '@mui/material/MenuItem'
 import Step from '@mui/material/Step'
 import StepConnector from '@mui/material/StepConnector'
 import StepLabel from '@mui/material/StepLabel'
@@ -21,7 +24,8 @@ import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { styled } from '@mui/material/styles'
 
-import { advancePieces, revertPieces } from '@/db/actions/piece'
+import { advancePieces, movePiecesToPhase, revertPieces } from '@/db/actions/piece'
+import { getPhaseSequence } from '@/libs/pieceScheduling'
 import { useTableViewState } from '@/hooks/useTableViewState'
 import StepperWrapper from '@core/styles/stepper'
 import StepperCustomDot from '@components/stepper-dot'
@@ -109,12 +113,15 @@ function ActionButton( {icon, color, onClick, disabled, title} )
 // The Pipeline page's Phases tab: the Pieces still to ship (already
 // narrowed by the page's search and Ship By filter), by production phase -
 // a phase picked on the left, its Pieces listed on the right to advance
-// or revert, one at a time or selected together.
+// or revert one step at a time, or selected together and moved to any
+// earlier (Revert to) or later (Advance to) phase - each moving only
+// those whose own sequence passes through it.
 export default function PhasesPanel( {pieces} )
 {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [selectedByPhase, setSelectedByPhase] = useState( {} )
+  const [moveMenu, setMoveMenu] = useState( null )   // {anchor, direction}, while a move menu is open
   const { view, updateView } = useTableViewState( 'production', DEFAULT_VIEW )
 
   const piecesByPhase = useMemo( () => {
@@ -138,6 +145,21 @@ export default function PhasesPanel( {pieces} )
   const activeIndex = PHASE_ORDER.indexOf( activePhase )
   const rows = piecesByPhase[activePhase]
   const selected = selectedByPhase[activePhase] ?? new Set()
+  const selectedPieces = rows.filter( p => selected.has( p.id ) )   // still shown - a filter can hide some
+  const allSelected = rows.length > 0 && selectedPieces.length === rows.length
+
+  // The phases each menu offers, and the selected Pieces that can go to one
+  const targets = {
+    revert: PHASE_ORDER.slice( 0, activeIndex ).reverse(),
+    advance: PHASE_ORDER.slice( activeIndex + 1 ),
+  }
+
+  const movable = phase => selectedPieces.filter( p => getPhaseSequence( p.Product ).includes( phase ) )
+
+  function toggleAll()
+  {
+    setSelectedByPhase( prev => ({...prev, [activePhase]: new Set( allSelected ? [] : rows.map( p => p.id ) )}) )
+  }
 
   function toggle( pieceId )
   {
@@ -208,10 +230,59 @@ export default function PhasesPanel( {pieces} )
     } )
   }
 
+  function moveTo( phase, direction )
+  {
+    const pieceIds = movable( phase ).map( p => p.id )
+
+    setMoveMenu( null )
+
+    if( !pieceIds.length )
+      return
+
+    startTransition( async () => {
+      try
+      {
+        const {moved, total} = await movePiecesToPhase( pieceIds, phase, direction )
+        const what = `${moved} piece${1 === moved ? '' : 's'} to ${phase}`
+
+        if( moved === total )
+          toast.success( `Moved ${what}` )
+        else
+          toast.warning( `Moved ${what} - ${total - moved} couldn't go (picked for a Shipment?)` )
+
+        clearSelection()
+        router.refresh()
+      }
+      catch( err )
+      {
+        toast.error( `Failed to move to ${phase}` )
+      }
+    } )
+  }
+
+  const moveButton = direction => {
+    const advancing = 'advance' === direction
+    const arrow = <i className={advancing ? 'ri-arrow-right-line' : 'ri-arrow-left-line'} />
+
+    return (
+      <Button
+        variant='contained'
+        color={advancing ? 'primary' : 'secondary'}
+        size='small'
+        startIcon={advancing ? null : arrow}
+        endIcon={<i className='ri-arrow-down-s-line' />}
+        disabled={isPending || !selectedPieces.length || !targets[direction].length}
+        onClick={e => setMoveMenu( {anchor: e.currentTarget, direction} )}
+      >
+        {advancing ? 'Advance to' : 'Revert to'} {selectedPieces.length > 0 ? `(${selectedPieces.length})` : ''}
+      </Button>
+    )
+  }
+
   return (
     <Card>
       <div className='flex flex-col lg:flex-row'>
-        <CardContent className='max-lg:border-be lg:border-ie lg:min-is-[220px]'>
+        <CardContent className='max-lg:border-be lg:border-ie lg:min-is-[220px] print-hide'>
           <StepperWrapper className='bs-full'>
             <Stepper activeStep={activeIndex} connector={<ConnectorHeight />} orientation='vertical'>
               {PHASE_ORDER.map( phase => (
@@ -229,39 +300,47 @@ export default function PhasesPanel( {pieces} )
         </CardContent>
 
         <CardContent className='flex-1 flex flex-col gap-3 !pbs-5'>
-          <div className='flex items-center justify-between'>
-            <Button
-              variant='contained'
-              color='secondary'
-              size='small'
-              startIcon={<i className='ri-arrow-left-line' />}
-              disabled={isPending || 0 === selected.size}
-              onClick={() => revert( [...selected] )}
-            >
-              Revert Selected {selected.size > 0 ? `(${selected.size})` : ''}
-            </Button>
-            <Button
-              variant='contained'
-              size='small'
-              endIcon={<i className='ri-arrow-right-line' />}
-              disabled={isPending || 0 === selected.size}
-              onClick={() => advance( [...selected] )}
-            >
-              Advance Selected {selected.size > 0 ? `(${selected.size})` : ''}
-            </Button>
+          <Typography variant='h6' className='print-only'>{activePhase} ({rows.length})</Typography>
+          <div className='flex items-center justify-between print-hide'>
+            {moveButton( 'revert' )}
+            {moveButton( 'advance' )}
           </div>
+          <Menu anchorEl={moveMenu?.anchor} open={!!moveMenu} onClose={() => setMoveMenu( null )}>
+            {moveMenu && targets[moveMenu.direction].map( phase => {
+              const n = movable( phase ).length
+
+              return (
+                <MenuItem key={phase} disabled={!n} onClick={() => moveTo( phase, moveMenu.direction )}>
+                  <ListItemText
+                    primary={phase}
+                    secondary={n === selectedPieces.length ? null
+                      : n ? `${n} of ${selectedPieces.length} pass through ${phase}`
+                        : `Not in ${1 === selectedPieces.length ? 'this piece\'s' : 'these pieces\''} sequence`}
+                  />
+                </MenuItem>
+              )
+            } )}
+          </Menu>
 
           <div className='overflow-x-auto'>
             <table className={tableStyles.table}>
               <thead>
                 <tr>
-                  <th />
+                  <th className='print-hide'>
+                    <Checkbox
+                      size='small'
+                      checked={allSelected}
+                      indeterminate={selectedPieces.length > 0 && !allSelected}
+                      onChange={toggleAll}
+                      disabled={isPending || !rows.length}
+                    />
+                  </th>
                   <th>Product</th>
                   <th>Order</th>
                   <th>Customer</th>
                   <th>Grouting</th>
                   <th>Ship</th>
-                  <th />
+                  <th className='print-hide' />
                 </tr>
               </thead>
               {0 === rows.length ? (
@@ -274,7 +353,7 @@ export default function PhasesPanel( {pieces} )
                 <tbody>
                   {rows.map( piece => (
                     <tr key={piece.id}>
-                      <td>
+                      <td className='print-hide'>
                         <Checkbox
                           size='small'
                           checked={selected.has( piece.id )}
@@ -297,7 +376,7 @@ export default function PhasesPanel( {pieces} )
                       <td>
                         <DateCell date={piece.Order?.shipDate} origin={piece.Order?.shipDateOrigin} />
                       </td>
-                      <td>
+                      <td className='print-hide'>
                         <div className='flex items-center gap-1'>
                           <ActionButton
                             icon='ri-arrow-left-line'

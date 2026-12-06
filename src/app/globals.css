@@ -153,3 +153,53 @@ code {
     display: block !important;
   }
 }
+
+/* Quick page printing (the Pipeline page's Print button): only the
+   .print-area prints, at the top of the page and full width, without
+   the app's nav, header and footer; .print-hide drops controls inside
+   it, and .print-only shows what's meant only for paper. */
+.print-only {
+  display: none !important;
+}
+
+@media print {
+  body:has(.print-area) * {
+    visibility: hidden;
+  }
+
+  /* As specific as the rule above, so it wins for the print area */
+  body:has(.print-area) .print-area,
+  body:has(.print-area) .print-area * {
+    visibility: visible;
+  }
+
+  .print-area {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: 100%;
+  }
+
+  .print-area .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  .print-area .MuiCard-root {
+    box-shadow: none !important;
+  }
+
+  /* Flex goes to block when printing (the Safari fix above); keep a
+     cell's bits - a date and its marker - on one line */
+  .print-area td .flex > * {
+    display: inline-block;
+    margin-inline-end: 0.25rem;
+  }
+
+  .print-hide {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+}

@@ -37,7 +37,7 @@ export function matchesShipBy( date, {mode, from, to} = ANY_SHIP_BY )
   return !!date && (!after || date >= from) && (!before || date <= to)
 }
 
-function label( {mode, from, to} )
+export function shipByLabel( {mode, from, to} )
 {
   if( mode === 'before' && to )
     return `Ship by: on or before ${short( to )}`
@@ -73,7 +73,7 @@ export default function ShipByFilter( {value = ANY_SHIP_BY, onChange} )
         startIcon={<i className='ri-calendar-schedule-line' />}
         endIcon={<i className='ri-arrow-down-s-line' />}
       >
-        {label( value )}
+        {shipByLabel( value )}
       </Button>
       <Popover
         open={!!anchor}

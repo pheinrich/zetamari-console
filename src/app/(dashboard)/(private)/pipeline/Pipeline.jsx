@@ -2,12 +2,14 @@
 
 import { useMemo } from 'react'
 
+import Button from '@mui/material/Button'
 import Grid from '@mui/material/Grid2'
 import InputAdornment from '@mui/material/InputAdornment'
 import Tab from '@mui/material/Tab'
 import TabContext from '@mui/lab/TabContext'
 import TabPanel from '@mui/lab/TabPanel'
 import TextField from '@mui/material/TextField'
+import Typography from '@mui/material/Typography'
 
 import CustomTabList from '@core/components/mui/TabList'
 import { useTableViewState } from '@/hooks/useTableViewState'
@@ -16,7 +18,7 @@ import OrdersPanel from './OrdersPanel'
 import PhasesPanel from './PhasesPanel'
 import PipelineStats from './PipelineStats'
 import ProductsPanel from './ProductsPanel'
-import ShipByFilter, { ANY_SHIP_BY, matchesShipBy } from './ShipByFilter'
+import ShipByFilter, { ANY_SHIP_BY, matchesShipBy, shipByLabel } from './ShipByFilter'
 
 const TABS = [
   {value: 'orders', label: 'Orders', icon: 'ri-shopping-cart-2-line'},
@@ -107,15 +109,27 @@ export default function Pipeline( {orders, products, pieces} )
 
   const filtered = typed.length > 0 || !matchesShipBy( null, shipBy )
 
+  // What the printout says it shows: the tab, plus any search or Ship By filter
+  const printFilters = [
+    typed.length ? `matching "${view.search.trim()}"` : null,
+    !matchesShipBy( null, shipBy ) ? shipByLabel( shipBy ) : null,
+  ].filter( Boolean ).join( ', ' )
+
   return (
     <Grid container spacing={6}>
-      <Grid size={{xs: 12, md: 4, lg: 3}}>
+      <Grid size={{xs: 12, md: 4, lg: 3}} className='print-hide'>
         <PipelineStats stats={stats} filtered={filtered} />
       </Grid>
       <Grid size={{xs: 12, md: 8, lg: 9}}>
         <TabContext value={tab}>
-          <div className='flex flex-col gap-6'>
-            <div className='flex flex-wrap items-center justify-between gap-4'>
+          <div className='flex flex-col gap-6 print-area'>
+            <div className='print-only'>
+              <Typography variant='h5'>Pipeline: {TABS.find( t => t.value === tab ).label}</Typography>
+              <Typography variant='body2'>
+                {new Date().toLocaleDateString()}{printFilters ? ` · ${printFilters}` : ''}
+              </Typography>
+            </div>
+            <div className='flex flex-wrap items-center justify-between gap-4 print-hide'>
               <CustomTabList onChange={(e, value) => updateView( {tab: value} )} variant='scrollable' pill='true'>
                 {TABS.map( t => <Tab key={t.value} value={t.value} label={t.label} icon={<i className={t.icon} />} iconPosition='start' /> )}
               </CustomTabList>
@@ -129,6 +143,9 @@ export default function Pipeline( {orders, products, pieces} )
                   slotProps={{input: {startAdornment: <InputAdornment position='start'><i className='ri-search-line' /></InputAdornment>}}}
                 />
                 <ShipByFilter value={shipBy} onChange={value => updateView( {shipBy: value} )} />
+                <Button variant='outlined' color='secondary' startIcon={<i className='ri-printer-line' />} onClick={() => window.print()}>
+                  Print
+                </Button>
               </div>
             </div>
             <TabPanel value='orders' className='p-0'><OrdersPanel orders={shown} /></TabPanel>

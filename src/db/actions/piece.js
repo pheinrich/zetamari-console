@@ -285,3 +285,56 @@ export async function revertPieces( pieceIds )
 
   return {success: true, reverted}
 }
+
+// Moves each Piece straight to `phase` - the Phases tab's Advance to /
+// Revert to menus. Only Pieces that can go there move: the phase must be
+// in the Piece's own sequence (a kit never enters Gluing or Grouting),
+// lie in the asked direction ('advance' later, 'revert' earlier), and a
+// Piece picked for a Shipment can't go back (undo the picking first).
+// Stock follows Ready, same as advancePieces()/revertPieces(). Returns
+// how many moved of those asked.
+export async function movePiecesToPhase( pieceIds, phase, direction )
+{
+  const session = await auth()
+
+  if( !session )
+    unauthorized()
+
+  await sequelize.sync()
+
+  const ctx = await loadPhaseWalkContext( pieceIds )
+
+  if( !ctx )
+    return {success: true, moved: 0, total: 0}
+
+  let moved = 0
+  const affectedOrderIds = new Set()
+
+  await sequelize.transaction( async t => {
+    const picked = 'revert' === direction ? await pickedPieceIds( ctx.pieces.map( p => p.id ), t ) : new Set()
+
+    for( const piece of ctx.pieces )
+    {
+      const sequence = getPhaseSequence( ctx.productsById[piece.productId] )
+      const from = sequence.indexOf( piece.phase )
+      const to = sequence.indexOf( phase )
+
+      if( to < 0 || ('advance' === direction ? to <= from : to >= from) || picked.has( piece.id ) )
+        continue
+
+      await piece.update( {phase}, {transaction: t} )
+
+      if( 'Ready' === phase )
+        await adjustStock( piece.productId, 1, t )
+      else if( 'Ready' === sequence[from] )
+        await adjustStock( piece.productId, -1, t )
+
+      moved++
+      affectedOrderIds.add( piece.orderId )
+    }
+  } )
+
+  await markOrdersScheduleStale( [...affectedOrderIds] )
+
+  return {success: true, moved, total: ctx.pieces.length}
+}
