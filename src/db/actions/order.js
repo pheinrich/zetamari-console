@@ -475,7 +475,7 @@ export async function readPipelineOrders()
       left[l.productId] = (left[l.productId] ?? 0) + Number( l.quantity ?? 0 )
 
     const remaining = Object.entries( left )
-      .map( ([productId, quantity]) => ({productId: Number( productId ), quantity: Math.max( 0, quantity - (shipped[productId] ?? 0) )}) )
+      .map( ([productId, quantity]) => ({productId: Number( productId ), quantity: Math.max( 0, quantity - (shipped[productId] ?? 0) ), ordered: quantity}) )
       .filter( l => l.quantity > 0 )
 
     if( !remaining.length )
@@ -491,6 +491,7 @@ export async function readPipelineOrders()
       shipDate: ship.date,
       shipDateOrigin: ship.origin,
       fulfillmentStatus: fulfillment.status,
+      orderedCount: Object.values( left ).reduce( (n, q) => n + q, 0 ),
       lines: remaining,
     } )
   }

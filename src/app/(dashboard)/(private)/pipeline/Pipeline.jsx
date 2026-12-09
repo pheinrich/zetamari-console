@@ -16,7 +16,6 @@ import { useTableViewState } from '@/hooks/useTableViewState'
 import { customerContactName, customerDisplayName } from '@/utils/customerName'
 import OrdersPanel from './OrdersPanel'
 import PhasesPanel from './PhasesPanel'
-import PipelineStats from './PipelineStats'
 import ProductsPanel from './ProductsPanel'
 import ShipByFilter, { ANY_SHIP_BY, matchesShipBy, shipByLabel } from './ShipByFilter'
 
@@ -27,8 +26,6 @@ const TABS = [
 ]
 
 const DEFAULT_VIEW = {tab: 'orders', search: '', shipBy: ANY_SHIP_BY}
-
-const iso = date => `${date.getFullYear()}-${String( date.getMonth() + 1 ).padStart( 2, '0' )}-${String( date.getDate() ).padStart( 2, '0' )}`
 
 // The search as lower-case words; a customer's line of an Order matches
 // when every word is in its customer's company or name or the product's
@@ -46,10 +43,10 @@ function matches( typed, customer, product )
   return typed.every( w => haystack.includes( w ) )
 }
 
-// The Pipeline page: everything ordered and not yet shipped. Stats on the
-// left; on the right, Orders, Products and Phases tabs, under a search and
-// a Ship By filter that apply to all three (and the stats), and stay put
-// moving between tabs.
+// The Pipeline page: everything ordered and not yet shipped, in Orders,
+// Products and Phases tabs, under a search and a Ship By filter that apply
+// to all three and stay put moving between tabs. Its summary stats are on
+// the home dashboard (views/dashboards/home).
 export default function Pipeline( {orders, products, pieces} )
 {
   const { view, updateView } = useTableViewState( 'pipeline', DEFAULT_VIEW )
@@ -57,12 +54,23 @@ export default function Pipeline( {orders, products, pieces} )
   const typed = useMemo( () => words( view.search ?? '' ), [view.search] )
   const tab = TABS.some( t => t.value === view.tab ) ? view.tab : 'orders'
 
-  // Each Order's lines that pass both filters; an Order with none drops out
+  // Each Order's lines that pass both filters; an Order with none drops out.
+  // `itemCount` is what's still to ship of them, `orderedCount` what was
+  // ordered in all - of the whole Order, unless the search narrowed it to
+  // some of its lines.
   const shown = useMemo( () => orders
     .filter( o => matchesShipBy( o.shipDate, shipBy ) )
-    .map( o => ({...o, lines: o.lines.filter( l => matches( typed, o.Customer, products[l.productId] ) )}) )
-    .filter( o => o.lines.length )
-    .map( o => ({...o, itemCount: o.lines.reduce( (n, l) => n + l.quantity, 0 )}) ),
+    .map( o => {
+      const lines = o.lines.filter( l => matches( typed, o.Customer, products[l.productId] ) )
+
+      return {
+        ...o,
+        lines,
+        itemCount: lines.reduce( (n, l) => n + l.quantity, 0 ),
+        orderedCount: lines.length === o.lines.length ? o.orderedCount : lines.reduce( (n, l) => n + l.ordered, 0 ),
+      }
+    } )
+    .filter( o => o.lines.length ),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [orders, products, typed, shipBy.mode, shipBy.from, shipBy.to] )
 
@@ -87,28 +95,6 @@ export default function Pipeline( {orders, products, pieces} )
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [pieces, typed, shipBy.mode, shipBy.from, shipBy.to] )
 
-  const stats = useMemo( () => {
-    const today = new Date()
-    const todayIso = iso( today )
-    const weekIso = iso( new Date( today.getFullYear(), today.getMonth(), today.getDate() + 7 ) )
-    const dates = shown.map( o => o.shipDate ).filter( Boolean )
-
-    return {
-      allOrderCount: orders.length,
-      orderCount: shown.length,
-      partlyShipped: shown.filter( o => o.fulfillmentStatus === 'partly shipped' ).length,
-      itemCount: shown.reduce( (n, o) => n + o.itemCount, 0 ),
-      productCount: productRows.length,
-      inProduction: shownPieces.filter( p => p.phase !== 'Ready' ).length,
-      ready: shownPieces.filter( p => p.phase === 'Ready' ).length,
-      overdue: dates.filter( d => d < todayIso ).length,
-      dueThisWeek: dates.filter( d => d >= todayIso && d <= weekIso ).length,
-      nextShipBy: dates.filter( d => d >= todayIso ).sort()[0] ?? null,
-    }
-  }, [orders, shown, productRows, shownPieces] )
-
-  const filtered = typed.length > 0 || !matchesShipBy( null, shipBy )
-
   // What the printout says it shows: the tab, plus any search or Ship By filter
   const printFilters = [
     typed.length ? `matching "${view.search.trim()}"` : null,
@@ -117,10 +103,7 @@ export default function Pipeline( {orders, products, pieces} )
 
   return (
     <Grid container spacing={6}>
-      <Grid size={{xs: 12, md: 4, lg: 3}} className='print-hide'>
-        <PipelineStats stats={stats} filtered={filtered} />
-      </Grid>
-      <Grid size={{xs: 12, md: 8, lg: 9}}>
+      <Grid size={12}>
         <TabContext value={tab}>
           <div className='flex flex-col gap-6 print-area'>
             <div className='print-only'>
@@ -148,7 +131,7 @@ export default function Pipeline( {orders, products, pieces} )
                 </Button>
               </div>
             </div>
-            <TabPanel value='orders' className='p-0'><OrdersPanel orders={shown} /></TabPanel>
+            <TabPanel value='orders' className='p-0'><OrdersPanel orders={shown} products={products} /></TabPanel>
             <TabPanel value='products' className='p-0'><ProductsPanel products={productRows} /></TabPanel>
             <TabPanel value='phases' className='p-0'><PhasesPanel pieces={shownPieces} /></TabPanel>
           </div>
