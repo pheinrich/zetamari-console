@@ -8,6 +8,7 @@ import Person from '@/db/models/Person'
 import GroutingDay from '@/db/models/GroutingDay'
 import Order from '@/db/models/Order'
 import Piece from '@/db/models/Piece'
+import PiecePhaseChange from '@/db/models/PiecePhaseChange'
 import Product from '@/db/models/Product'
 import Shipment, { ShipmentLine } from '@/db/models/Shipment'
 import Settings from '@/db/models/Settings'
@@ -177,6 +178,12 @@ async function loadPhaseWalkContext( pieceIds )
 // errored - reported via the returned `advanced` count instead, since a
 // batch selection may legitimately mix pieces at different points in
 // their own sequences.
+// Records a Piece's move to `toPhase` in its phase history, as it happens.
+function logPhaseChange( piece, toPhase, transaction )
+{
+  return PiecePhaseChange.create( {pieceId: piece.id, fromPhase: piece.phase, toPhase, changedAt: new Date(), source: 'console'}, {transaction} )
+}
+
 export async function advancePieces( pieceIds )
 {
   const session = await auth()
@@ -211,6 +218,7 @@ export async function advancePieces( pieceIds )
       if( nextIndex >= sequence.length )
         continue // already at the last real phase - nothing to advance to
 
+      await logPhaseChange( piece, sequence[nextIndex], t )
       await piece.update( {phase: sequence[nextIndex]}, {transaction: t} )
 
       // Made: counted into Stock (when its Product's stock is tracked)
@@ -270,6 +278,7 @@ export async function revertPieces( pieceIds )
       if( prevIndex < 0 )
         continue // already at the first phase - nothing to revert to
 
+      await logPhaseChange( piece, sequence[prevIndex], t )
       await piece.update( {phase: sequence[prevIndex]}, {transaction: t} )
 
       // Back from Ready: no longer made, so out of Stock again
@@ -322,6 +331,7 @@ export async function movePiecesToPhase( pieceIds, phase, direction )
       if( to < 0 || ('advance' === direction ? to <= from : to >= from) || picked.has( piece.id ) )
         continue
 
+      await logPhaseChange( piece, phase, t )
       await piece.update( {phase}, {transaction: t} )
 
       if( 'Ready' === phase )

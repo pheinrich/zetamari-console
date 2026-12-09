@@ -45,7 +45,10 @@ export async function readChannelOrders()
 {
   await requireSession()
 
-  const orders = await ChannelOrder.findAll( {order: [['createdAt', 'DESC']]} )
+  // QuickBooks history (import-qbo-history.mjs) is thousands of already-
+  // accepted Channel Orders with nothing to review - reached from their
+  // Orders, not listed here.
+  const orders = await ChannelOrder.findAll( {where: {channel: {[Op.ne]: 'quickbooks'}}, order: [['createdAt', 'DESC']]} )
 
   if( !orders.length )
     return []
