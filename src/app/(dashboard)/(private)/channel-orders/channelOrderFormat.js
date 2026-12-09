@@ -53,11 +53,12 @@ export function dateTime( value )
 }
 
 // What a Channel Order is worth to show in a list: the channel's total
-// (for Faire, the payout after commission), else the item subtotal.
-// Artful Home reports neither.
+// (for Faire, the payout after commission), else the item subtotal,
+// else - for channels that report neither, like Artful Home - the sum
+// of its lines when every line is priced (readChannelOrders()' lineTotal).
 export function orderAmount( order )
 {
-  return order.total ?? order.subtotal ?? null
+  return order.total ?? order.subtotal ?? order.lineTotal ?? null
 }
 
 export const ORDER_STATUS_COLORS = {new: 'info', accepted: 'success', dismissed: 'secondary'}
