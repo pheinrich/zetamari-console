@@ -22,13 +22,17 @@ const SORTS = {
   sku: p => p.sku,
   orders: p => p.orderCount,
   items: p => p.itemCount,
+  shipBy: p => earliest( p )?.shipDate,
 }
+
+// The product's Order due soonest - whose ship-by date the row shows
+const earliest = p => p.orders.filter( o => o.shipDate ).sort( (a, b) => a.shipDate.localeCompare( b.shipDate ) )[0] ?? null
 
 const unitOf = p => p.units && p.units !== 'each' ? formatUnit( p.units ) : null
 
 // The Pipeline page's Products tab: every product still to ship on some
-// Order, with how many Orders want it and how much in all - most wanted
-// first. A row expands to the Orders wanting it (each with `orders`:
+// Order, with how many Orders want it, how much in all and the soonest
+// ship-by date among them - most wanted first. A row expands to the Orders wanting it (each with `orders`:
 // [{id, Customer, shipDate, shipDateOrigin, quantity}]), soonest first.
 export default function ProductsPanel( {products} )
 {
@@ -56,10 +60,11 @@ export default function ProductsPanel( {products} )
               <SortHeader id='sku' sort={sort} onSort={onSort}>SKU</SortHeader>
               <SortHeader id='orders' sort={sort} onSort={onSort}>Orders</SortHeader>
               <SortHeader id='items' sort={sort} onSort={onSort}>Items</SortHeader>
+              <SortHeader id='shipBy' sort={sort} onSort={onSort}>Ship by</SortHeader>
             </tr>
           </thead>
           <tbody>
-            {!sorted.length && <tr><td colSpan={4} className='text-center'>No products to ship</td></tr>}
+            {!sorted.length && <tr><td colSpan={5} className='text-center'>No products to ship</td></tr>}
             {sorted.map( p => {
               const open = expanded.has( p.id )
 
@@ -80,6 +85,7 @@ export default function ProductsPanel( {products} )
                       {amount( p.itemCount )}
                       {unitOf( p ) && <Typography component='span' variant='body2' color='text.secondary'> {unitOf( p )}</Typography>}
                     </td>
+                    <td>{earliest( p ) ? <DateCell date={earliest( p ).shipDate} origin={earliest( p ).shipDateOrigin} /> : '—'}</td>
                   </tr>
                   {open && <ProductOrders product={p} />}
                 </Fragment>
@@ -92,6 +98,7 @@ export default function ProductsPanel( {products} )
                 <td className='plb-3 pli-5' colSpan={2}>Total</td>
                 <td className='plb-3 pli-4'>{sorted.reduce( (n, p) => n + p.orderCount, 0 )}</td>
                 <td className='plb-3 pli-4'>{amount( sorted.reduce( (n, p) => n + p.itemCount, 0 ) )}</td>
+                <td />
               </tr>
             </tfoot>
           )}
@@ -102,8 +109,8 @@ export default function ProductsPanel( {products} )
 }
 
 // One product's Orders, as rows under its own, lined up with its columns:
-// each Order and customer (indented under the product), ship-by date
-// (under SKU), and how much of the product it still wants (under Items).
+// each Order and customer (indented under the product), how much of the
+// product it still wants (under Items) and its ship-by date (under Ship by).
 function ProductOrders( {product} )
 {
   const orders = [...product.orders].sort( (a, b) => (a.shipDate ?? '9999').localeCompare( b.shipDate ?? '9999' ) || a.id - b.id )
@@ -117,9 +124,10 @@ function ProductOrders( {product} )
           <CustomerName customer={o.Customer} dense />
         </div>
       </td>
-      <td><DateCell date={o.shipDate} origin={o.shipDateOrigin} /></td>
+      <td />
       <td />
       <td>{amount( o.quantity )}{unit && <Typography component='span' variant='body2' color='text.secondary'> {unit}</Typography>}</td>
+      <td><DateCell date={o.shipDate} origin={o.shipDateOrigin} /></td>
     </tr>
   ) )
 }

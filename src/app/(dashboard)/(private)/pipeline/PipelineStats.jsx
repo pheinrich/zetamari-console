@@ -25,9 +25,9 @@ function Stat( {icon, color, value, label, detail} )
   )
 }
 
-// Left-hand pane of the Pipeline page: what's still to ship, by the
-// page's search and Ship By filter - `stats` from Pipeline.jsx's
-// pipelineStats(); `filtered` when either narrows it.
+// What's still to ship, on the home dashboard (views/dashboards/home) -
+// `stats` from summarizePipeline.js; `filtered` when some filter narrowed
+// it (the subheader then says how far).
 export default function PipelineStats( {stats, filtered} )
 {
   return (
