@@ -131,6 +131,9 @@ const VerticalMenu = ({ scrollMenu }) => {
           <MenuItem href='/settings' icon={<i className='ri-settings-3-line' />}>
             settings
           </MenuItem>
+          <MenuItem href='/quickbooks' icon={<i className='ri-book-2-line' />}>
+            quickbooks
+          </MenuItem>
         </MenuSection>
       </Menu>
     </ScrollWrapper>
