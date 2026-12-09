@@ -8,15 +8,22 @@ import ApiCredential from '@/db/models/ApiCredential'
 // picks 'sandbox' (the default, a test company) or 'production' (the real
 // books). The company's owner approves access once through
 // /api/qbo/connect (OAuth 2.0 authorization code); the tokens live in
-// ApiCredentials under 'qbo', with the company's realm id as accountId.
+// ApiCredentials under 'qbo' (production) or 'qbo-sandbox', with the
+// company's realm id as accountId.
 // Access tokens last an hour; refresh tokens rotate, so every refresh
 // saves the new pair.
 
-const AUTHORIZE_URL = 'https://appcenter.intuit.com/connect/oauth2'
-const TOKEN_URL = 'https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer'
+// Intuit's OAuth endpoints come from its discovery document (one per
+// environment), as Intuit asks, rather than being written in here. It's
+// fetched once per server process and kept for a day.
+const DISCOVERY_URLS = {
+  sandbox: 'https://developer.api.intuit.com/.well-known/openid_sandbox_configuration',
+  production: 'https://developer.api.intuit.com/.well-known/openid_configuration',
+}
+
+const DISCOVERY_TTL = 24 * 60 * 60 * 1000
 const SCOPES = 'com.intuit.quickbooks.accounting'
 const MINOR_VERSION = 75
-const PROVIDER = 'qbo'
 
 // The two documents the console handles, by QBO entity name.
 export const QBO_DOC_TYPES = ['SalesReceipt', 'Invoice']
@@ -24,6 +31,13 @@ export const QBO_DOC_TYPES = ['SalesReceipt', 'Invoice']
 export function qboEnvironment()
 {
   return process.env.QBO_ENVIRONMENT === 'production' ? 'production' : 'sandbox'
+}
+
+// Each environment keeps its own connection, so switching QBO_ENVIRONMENT
+// never sends one company's tokens to the other's API.
+function provider()
+{
+  return qboEnvironment() === 'production' ? 'qbo' : 'qbo-sandbox'
 }
 
 function apiUrl()
@@ -35,6 +49,26 @@ function apiUrl()
 export function qboRedirectUri( requestUrl )
 {
   return new URL( '/api/qbo/callback', requestUrl ).toString()
+}
+
+let discovery = null
+
+async function oauthEndpoints()
+{
+  const environment = qboEnvironment()
+
+  if( discovery?.environment === environment && discovery.fetchedAt > Date.now() - DISCOVERY_TTL )
+    return discovery
+
+  const response = await fetch( DISCOVERY_URLS[environment], {cache: 'no-store'} )
+  const body = await response.json().catch( () => ({}) )
+
+  if( !response.ok || !body.authorization_endpoint || !body.token_endpoint )
+    throw new Error( `Couldn't read Intuit's discovery document (${response.status})` )
+
+  discovery = {environment, fetchedAt: Date.now(), authorize: body.authorization_endpoint, token: body.token_endpoint}
+
+  return discovery
 }
 
 export function qboConfigured()
@@ -52,12 +86,12 @@ function basicAuth()
 
 // Start of the grant: a URL to send the company's owner to, plus the
 // state to keep (in a short-lived cookie) for the callback.
-export function startQboAuthorization( redirectUri )
+export async function startQboAuthorization( redirectUri )
 {
   basicAuth()
 
   const state = randomBytes( 16 ).toString( 'base64url' )
-  const url = new URL( AUTHORIZE_URL )
+  const url = new URL( (await oauthEndpoints()).authorize )
 
   url.search = new URLSearchParams( {
     client_id: process.env.QBO_CLIENT_ID,
@@ -82,7 +116,7 @@ export async function completeQboAuthorization( {code, realmId, redirectUri} )
   const companyName = info.CompanyInfo?.CompanyName ?? null
 
   await ApiCredential.upsert( {
-    provider: PROVIDER,
+    provider: provider(),
     ...tokenFields( tokens ),
     accountId: realmId,
     accountName: companyName,
@@ -95,7 +129,7 @@ export async function completeQboAuthorization( {code, realmId, redirectUri} )
 // {configured, connected, companyName, environment} for display - never the tokens.
 export async function qboConnection()
 {
-  const credential = await ApiCredential.findByPk( PROVIDER )
+  const credential = await ApiCredential.findByPk( provider() )
 
   return {
     configured: qboConfigured(),
@@ -133,7 +167,7 @@ export async function qboSave( entity, data )
 
 async function qboRequest( path, init = {} )
 {
-  const credential = await ApiCredential.findByPk( PROVIDER )
+  const credential = await ApiCredential.findByPk( provider() )
 
   if( !credential?.refreshToken )
     throw new Error( 'QuickBooks isn\'t connected - use "Connect QuickBooks" on the QuickBooks page' )
@@ -162,7 +196,7 @@ async function qboFetch( realmId, token, path, init = {} )
     const errors = body.Fault?.Error ?? []
     const detail = errors.map( e => e.Detail || e.Message ).filter( Boolean ).join( '; ' )
 
-    throw new Error( `QuickBooks ${init.method ?? 'GET'} ${path.split( '?' )[0]} failed (${response.status})${detail ? `: ${detail}` : ''}` )
+    throw qboError( `QuickBooks ${init.method ?? 'GET'} ${path.split( '?' )[0]} failed (${response.status})${detail ? `: ${detail}` : ''}`, response )
   }
 
   return body
@@ -200,7 +234,7 @@ function tokenFields( tokens )
 
 async function tokenRequest( params )
 {
-  const response = await fetch( TOKEN_URL, {
+  const response = await fetch( (await oauthEndpoints()).token, {
     method: 'POST',
     headers: {
       Authorization: basicAuth(),
@@ -214,7 +248,21 @@ async function tokenRequest( params )
   const body = await response.json().catch( () => ({}) )
 
   if( !response.ok )
-    throw new Error( `QuickBooks token request failed (${response.status}${body.error ? `: ${body.error_description ?? body.error}` : ''})` )
+    throw qboError( `QuickBooks token request failed (${response.status}${body.error ? `: ${body.error_description ?? body.error}` : ''})`, response )
 
   return body
+}
+
+// An error for a failed Intuit request, carrying the response's intuit_tid
+// (Intuit's id for the request, which its support asks for) in the message
+// and as error.intuitTid, and logged on the server.
+function qboError( message, response )
+{
+  const tid = response.headers.get( 'intuit_tid' )
+  const error = new Error( tid ? `${message} [intuit_tid ${tid}]` : message )
+
+  error.intuitTid = tid
+  console.error( error.message )
+
+  return error
 }

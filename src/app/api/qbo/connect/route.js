@@ -20,7 +20,7 @@ export async function GET( request )
 
   try
   {
-    start = startQboAuthorization( qboRedirectUri( request.url ) )
+    start = await startQboAuthorization( qboRedirectUri( request.url ) )
   }
   catch( error )
   {
