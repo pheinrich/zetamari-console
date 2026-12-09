@@ -53,21 +53,44 @@ export async function readChannelOrders()
   if( !orders.length )
     return []
 
-  // Line and matched-line counts per order, grouped rather than eager-
-  // loading every line just to count them.
-  const counts = await ChannelOrderLine.findAll( {
-    where: {channelOrderId: orders.map( o => o.id )},
+  const summaries = await lineSummaries( orders.map( o => o.id ) )
+
+  return orders.map( o => ({...o.toJSON(), lineCount: 0, matchedCount: 0, lineTotal: null, ...summaries[o.id]}) )
+}
+
+// Line and matched-line counts per Channel Order id, plus the sum of its
+// priced lines, grouped rather than eager-loading every line. The sum
+// stands in for the amount of an order whose channel reports no total
+// (Artful Home's prices are only on its lines) - see channelOrderFormat's
+// orderAmount() - but only when every line is priced, so a missing price
+// shows as no amount rather than a total that's too low.
+async function lineSummaries( channelOrderIds )
+{
+  if( !channelOrderIds.length )
+    return {}
+
+  const rows = await ChannelOrderLine.findAll( {
+    where: {channelOrderId: channelOrderIds},
     attributes: [
       'channelOrderId',
       [Sequelize.fn( 'COUNT', Sequelize.col( 'id' ) ), 'lineCount'],
       [Sequelize.fn( 'COUNT', Sequelize.fn( 'COALESCE', Sequelize.col( 'productId' ), Sequelize.col( 'liveClassId' ) ) ), 'matchedCount'],
+      [Sequelize.fn( 'COUNT', Sequelize.literal( 'unitPrice * quantity' ) ), 'pricedCount'],
+      [Sequelize.fn( 'SUM', Sequelize.literal( 'unitPrice * quantity' ) ), 'lineTotal'],
     ],
     group: ['channelOrderId'],
   } )
 
-  const countsById = Object.fromEntries( counts.map( c => [c.channelOrderId, {lineCount: Number( c.get( 'lineCount' ) ), matchedCount: Number( c.get( 'matchedCount' ) )}] ) )
+  return Object.fromEntries( rows.map( r => {
+    const lineCount = Number( r.get( 'lineCount' ) )
+    const priced = lineCount > 0 && Number( r.get( 'pricedCount' ) ) === lineCount
 
-  return orders.map( o => ({...o.toJSON(), lineCount: 0, matchedCount: 0, ...countsById[o.id]}) )
+    return [r.channelOrderId, {
+      lineCount,
+      matchedCount: Number( r.get( 'matchedCount' ) ),
+      lineTotal: priced ? Number( r.get( 'lineTotal' ) ).toFixed( 2 ) : null,
+    }]
+  } ) )
 }
 
 export async function readChannelOrder( id )
@@ -331,7 +354,19 @@ export async function readInboundEmails()
     order: [['receivedAt', 'DESC']],
   } )
 
-  return emails.map( e => e.toJSON() )
+  // Line sums only for the orders whose channel reported no amount
+  // (Artful Home's), the only ones orderAmount() falls back to them for.
+  const unpriced = emails.map( e => e.ChannelOrder ).filter( o => o && o.total === null && o.subtotal === null )
+  const summaries = await lineSummaries( [...new Set( unpriced.map( o => o.id ) )] )
+
+  return emails.map( e => {
+    const email = e.toJSON()
+
+    if( email.ChannelOrder )
+      email.ChannelOrder.lineTotal = summaries[email.ChannelOrder.id]?.lineTotal ?? null
+
+    return email
+  } )
 }
 
 // One email with its decoded bodies and headers, for viewing the source.
