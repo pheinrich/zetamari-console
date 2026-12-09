@@ -31,11 +31,14 @@
  * saved as Product Aliases; mapped SKUs with no product are created as
  * hidden products.
  *
- * A sale the console already has as an Order (accepted from a channel's
- * email) isn't made twice: when the customer, products and quantities
- * match an Order dated from 3 days before the sale to 90 days after
- * (Artful Home is invoiced when shipped), the QuickBooks Channel Order is linked
- * to it instead. One that only nearly matches (same customer and dates,
+ * A sale the console already has as an Order isn't made twice: when the
+ * customer, products and quantities match an Order dated from 3 days
+ * before the sale to 90 days after (Artful Home is invoiced when shipped),
+ * no new Order is made. If that Order came from a channel's email, the
+ * sale was copied into QuickBooks by hand from it, so the channel's
+ * version stands: the QuickBooks Channel Order is kept dismissed and
+ * unlinked, noting what it duplicates. If the Order was entered by hand,
+ * the QuickBooks Channel Order is linked to it, its only record of prices. One that only nearly matches (same customer and dates,
  * other products) is held back and reported; pair it in <pairs.csv>
  * (columns QBO and Order: a console order number, or "new") and rerun.
  *
@@ -99,7 +102,9 @@ const people = await q( 'SELECT id, firstName, lastName, company, email FROM Peo
 
 // Orders not from QuickBooks, for the duplicate check: by customer, each
 // with its product signature
-const existing = await q( `SELECT o.id, o.customerId, DATE_FORMAT( o.createdOn, '%Y-%m-%d' ) AS createdOn FROM Orders o
+const existing = await q( `SELECT o.id, o.customerId, DATE_FORMAT( o.createdOn, '%Y-%m-%d' ) AS createdOn,
+    (SELECT GROUP_CONCAT( CONCAT( co.channel, ' ', co.externalOrderId ) SEPARATOR ', ' ) FROM ChannelOrderOrders l JOIN ChannelOrders co ON co.id = l.channelOrderId WHERE l.orderId = o.id) AS channels
+  FROM Orders o
   WHERE NOT EXISTS (SELECT 1 FROM ChannelOrderOrders l JOIN ChannelOrders co ON co.id = l.channelOrderId WHERE l.orderId = o.id AND co.channel = ?)`, [CHANNEL] )
 
 const existingLines = await q( 'SELECT orderId, productId, quantity FROM OrderProducts' )
@@ -523,7 +528,7 @@ const docs = [
   ...qbo.Invoice.map( d => ({...d, kind: 'Invoice'}) ),
 ].filter( d => d.TxnDate >= FROM ).sort( ( a, b ) => a.TxnDate.localeCompare( b.TxnDate ) || Number( a.Id ) - Number( b.Id ) )
 
-const stats = {docs: docs.length, skipped: 0, linked: 0, held: 0, channelOrders: 0, orders: 0, channelOnly: 0, pieces: 0, shipments: 0, phaseChanges: 0, withSheet: 0, lines: {product: 0, shipping: 0, discount: 0, class: 0, other: 0}}
+const stats = {docs: docs.length, skipped: 0, linked: 0, dismissed: 0, held: 0, channelOrders: 0, orders: 0, channelOnly: 0, pieces: 0, shipments: 0, phaseChanges: 0, withSheet: 0, lines: {product: 0, shipping: 0, discount: 0, class: 0, other: 0}}
 const usedSheet = new Set()
 const seen = new Set()
 
@@ -606,11 +611,12 @@ for( const doc of docs )
   }
 
   const shipTo = addressOf( doc.ShipAddr ) && {name: doc.CustomerRef?.name ?? null, ...addressOf( doc.ShipAddr )}
+  const duplicates = linkTo ? existingById.get( linkTo ).channels : null
 
   const channelOrderId = insert( 'ChannelOrders', {
     channel: CHANNEL,
     externalOrderId: number,
-    status: 'accepted',
+    status: duplicates ? 'dismissed' : 'accepted',
     orderedOn: doc.TxnDate,
     paymentType: doc.kind === 'Invoice' ? 'Invoice' : doc.PaymentMethodRef?.name ?? null,
     buyerCompany: qboCustomers.get( doc.CustomerRef?.value )?.CompanyName ?? null,
@@ -625,13 +631,23 @@ for( const doc of docs )
     discount: discount ? round( discount ) : null,
     tax: doc.TxnTaxDetail?.TotalTax ? round( doc.TxnTaxDetail.TotalTax ) : null,
     total: round( doc.TotalAmt ?? 0 ),
-    notes: [`QuickBooks ${doc.kind === 'Invoice' ? 'invoice' : 'sales receipt'} ${number} (id ${doc.Id})`, doc.PrivateNote].filter( Boolean ).join( '\n' ),
+    notes: [
+      `QuickBooks ${doc.kind === 'Invoice' ? 'invoice' : 'sales receipt'} ${number} (id ${doc.Id})`,
+      doc.PrivateNote,
+      duplicates && `Duplicate of ${duplicates} (order #${linkTo}), which was copied into QuickBooks by hand - not linked`,
+    ].filter( Boolean ).join( '\n' ),
     customerId,
     createdAt: noon( doc.TxnDate ),
   } )
 
   stats.channelOrders++
   coLines.forEach( ( l, i ) => insert( 'ChannelOrderLines', {channelOrderId, position: i + 1, ...l} ) )
+
+  if( duplicates )
+  {
+    stats.dismissed++
+    continue
+  }
 
   if( linkTo )
   {
@@ -835,7 +851,7 @@ finally
 
 console.log( `${apply ? 'Imported' : 'Dry run (rolled back)'} into the ${db} database, from ${FROM}:` )
 console.log( `  QuickBooks receipts/invoices: ${stats.docs} (${stats.skipped} already imported or duplicate)` )
-console.log( `  Channel Orders: ${stats.channelOrders}, of which ${stats.channelOnly} without products (classes, fees) stay Channel Orders only, and ${stats.linked} linked to the console Order the sale already was` )
+console.log( `  Channel Orders: ${stats.channelOrders}, of which ${stats.channelOnly} without products (classes, fees) stay Channel Orders only, ${stats.dismissed} dismissed as copies of a channel's order already in the console, and ${stats.linked} linked to a hand-entered Order` )
 console.log( `  Held back as possible duplicates of console Orders: ${stats.held} (pair them in --pairs)` )
 console.log( `  Orders: ${stats.orders} (${stats.withSheet} with sheet rows); Pieces: ${stats.pieces}; Shipments: ${stats.shipments}; phase changes: ${stats.phaseChanges}` )
 console.log( `  Lines: ${Object.entries( stats.lines ).map( ( [k, v] ) => `${k} ${v}` ).join( ', ' )}` )
