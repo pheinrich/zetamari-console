@@ -8,6 +8,7 @@ const CHANNEL_LABELS = {
   houzz: 'Houzz',
   indieme: 'IndieMe',
   plumbottom: 'Plum Bottom Gallery',
+  quickbooks: 'QuickBooks',
   squarespace: 'Squarespace',
 }
 
