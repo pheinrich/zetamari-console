@@ -98,15 +98,15 @@ const Navigation = props => {
     >
       {/* Nav Header including Logo & nav toggle icons  */}
       <NavHeader>
-        <Link href={'/'}>
-          <Logo />
+        <Link href={'/'} className='flex-1 min-is-0 mie-2'>
+          <Logo fill />
         </Link>
         {!(isCollapsed && !isHovered) && (
           <NavCollapseIcons
-            lockedIcon={<i className='ri-radio-button-line text-xl' />}
-            unlockedIcon={<i className='ri-checkbox-blank-circle-line text-xl' />}
+            lockedIcon={<i className='ri-pushpin-2-fill text-xl' title='Unpin sidebar' />}
+            unlockedIcon={<i className='ri-pushpin-2-line text-xl' title='Pin sidebar' />}
             closeIcon={<i className='ri-close-line text-xl' />}
-            className='text-textSecondary'
+            className='text-textSecondary self-start'
             onClick={() => updateSettings({ layout: !isCollapsed ? 'collapsed' : 'vertical' })}
           />
         )}
