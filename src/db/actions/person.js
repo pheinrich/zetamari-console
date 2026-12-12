@@ -13,6 +13,7 @@ import CustomerSource from '@/db/models/CustomerSource'
 import Event from '@/db/models/Event'
 import Order from '@/db/models/Order'
 import OrderProduct from '@/db/models/OrderProduct'
+import Product from '@/db/models/Product'
 import LiveClassAttendee from '@/db/models/LiveClassAttendee'
 import LiveClass from '@/db/models/LiveClass'
 import sequelize from '@/db/sequelize'
@@ -291,6 +292,9 @@ export async function readCustomer( id, eager )
 
 // A customer's order history, with each order's item count (a grouped
 // count against OrderProducts).
+// A customer's Orders, newest first, each with its lines as the Pipeline's
+// Orders tab shows them: [{productId, quantity, sku}], and `itemCount`,
+// their total quantity.
 export async function readCustomerOrders( customerId )
 {
   const session = await auth()
@@ -300,26 +304,27 @@ export async function readCustomerOrders( customerId )
 
   await sequelize.sync()
 
-  const orders = await Order.findAll( {where: {customerId}, order: [['createdOn', 'DESC']]} )
+  const orders = await Order.findAll( {where: {customerId}, attributes: ['id', 'createdOn'], order: [['createdOn', 'DESC'], ['id', 'DESC']], raw: true} )
 
   if( 0 === orders.length )
     return []
 
-  // COUNT(orderId), not COUNT(id) - OrderProduct has no id column (see
-  // its model's doc comment). orderId is NOT NULL, so this counts rows
-  // per group exactly the same way.
-  const counts = await OrderProduct.findAll( {
-    where: {orderId: orders.map( o => o.id )},
-    attributes: ['orderId', [Sequelize.fn( 'COUNT', Sequelize.col( 'orderId' ) ), 'count']],
-    group: ['orderId'],
+  // `attributes` always given - OrderProduct has no id column (see its
+  // model's doc comment)
+  const lines = await OrderProduct.findAll( {where: {orderId: orders.map( o => o.id )}, attributes: ['orderId', 'productId', 'quantity'], raw: true} )
+  const productIds = [...new Set( lines.map( l => l.productId ) )]
+  const products = productIds.length ? await Product.findAll( {where: {id: productIds}, attributes: ['id', 'sku'], raw: true} ) : []
+  const skuById = Object.fromEntries( products.map( p => [p.id, p.sku] ) )
+  const linesByOrderId = {}
+
+  for( const l of lines )
+    (linesByOrderId[l.orderId] ??= []).push( {productId: l.productId, quantity: Number( l.quantity ), sku: skuById[l.productId] ?? null} )
+
+  return orders.map( o => {
+    const orderLines = linesByOrderId[o.id] ?? []
+
+    return {...o, lines: orderLines, itemCount: orderLines.reduce( (n, l) => n + l.quantity, 0 )}
   } )
-
-  const countByOrderId = {}
-
-  for( const c of counts )
-    countByOrderId[c.orderId] = Number( c.get( 'count' ) )
-
-  return orders.map( o => ({...o.toJSON(), itemCount: countByOrderId[o.id] || 0}) )
 }
 
 export async function readCustomers()
