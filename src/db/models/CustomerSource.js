@@ -1,4 +1,5 @@
 import { DataTypes } from 'sequelize'
+
 import sequelize from '@/db/sequelize.js'
 import Person from '@/db/models/Person'
 import Event from '@/db/models/Event'
@@ -25,7 +26,7 @@ const CustomerSource = sequelize.define(
     // supplierId/productId.
     customerId: { type: DataTypes.INTEGER, allowNull: false, references: { model: Person, key: 'id' } },
     sourceType: {
-      type: DataTypes.ENUM( 'website', 'software', 'online_learning', 'art_show', 'conference', 'retail' ),
+      type: DataTypes.ENUM( 'website', 'software', 'online_learning', 'art_show', 'conference', 'retail', 'class_venue' ),
       allowNull: false,
     },
     sourceName: { type: DataTypes.STRING },

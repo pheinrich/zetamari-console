@@ -11,6 +11,7 @@ export const SOURCE_TYPE_META = {
   art_show: {label: 'Art Show', examples: 'e.g. Art in the Park, Sorticulture'},
   conference: {label: 'Conference', examples: 'e.g. SAMA 2026, CMA 2027'},
   retail: {label: 'Retail', examples: 'e.g. Faire, Artful Home, The Giving Tree Gallery'},
+  class_venue: {label: 'Class Venue', examples: 'e.g. Luna Mosaic Arts, Marvelous Mosaic'},
 }
 
 export function sourceTypeLabel( sourceType )
