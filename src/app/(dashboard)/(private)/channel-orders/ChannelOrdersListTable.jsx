@@ -30,13 +30,15 @@ import {
 
 import CarrierIcon from '@/components/CarrierIcon'
 import { NameLines } from '@/components/CustomerName'
+import { ChannelLabel } from '@/components/ChannelIcon'
 import { useTableViewState } from '@/hooks/useTableViewState'
 import tableStyles from '@core/styles/table.module.css'
 import { multiFieldFuzzyFilter } from '@/utils/multiFieldFuzzyFilter'
 import { channelOrderShipDate } from '@/utils/shipDate'
 import AliasesDialog from './AliasesDialog'
 import ChannelOrderRef from './ChannelOrderRef'
-import { ORDER_STATUS_COLORS, buyerNames, channelLabel, channelOrderText, money, orderAmount } from './channelOrderFormat'
+import { ChannelOrderStatusIcon, ChannelOrderStatusLabel } from './ChannelOrderStatus'
+import { ORDER_STATUS_ICONS, buyerNames, channelOrderText, money, orderAmount } from './channelOrderFormat'
 
 // Defaults to the review queue - orders still 'new'.
 const DEFAULT_VIEW = {
@@ -141,7 +143,7 @@ export default function ChannelOrdersListTable( {orderData, etsy, etsyOutcome} )
         header: 'Status',
         cell: ({ row }) => (
           <div className='flex flex-wrap items-center gap-2'>
-            <Chip size='small' variant='tonal' color={ORDER_STATUS_COLORS[row.original.status]} label={row.original.status} />
+            <ChannelOrderStatusIcon status={row.original.status} />
             {!row.original.linesComplete && <Chip size='small' variant='tonal' color='warning' label='incomplete' />}
           </div>
         )
@@ -208,12 +210,10 @@ export default function ChannelOrdersListTable( {orderData, etsy, etsyOutcome} )
             label='Status'
             value={filters.status}
             onChange={e => updateView( {filters: {...filters, status: e.target.value}} )}
-            className='min-is-[140px]'
+            className='min-is-[170px]'
           >
             <MenuItem value=''>All</MenuItem>
-            <MenuItem value='new'>New</MenuItem>
-            <MenuItem value='accepted'>Accepted</MenuItem>
-            <MenuItem value='dismissed'>Dismissed</MenuItem>
+            {Object.keys( ORDER_STATUS_ICONS ).map( s => <MenuItem key={s} value={s}><ChannelOrderStatusLabel status={s} /></MenuItem> )}
           </TextField>
           <TextField
             select
@@ -221,10 +221,10 @@ export default function ChannelOrdersListTable( {orderData, etsy, etsyOutcome} )
             label='Channel'
             value={filters.channel}
             onChange={e => updateView( {filters: {...filters, channel: e.target.value}} )}
-            className='min-is-[160px]'
+            className='min-is-[240px]'
           >
             <MenuItem value=''>All</MenuItem>
-            {channels.map( c => <MenuItem key={c} value={c}>{channelLabel( c )}</MenuItem> )}
+            {channels.map( c => <MenuItem key={c} value={c}><ChannelLabel channel={c} /></MenuItem> )}
           </TextField>
         </div>
       </div>

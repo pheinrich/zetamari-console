@@ -11,7 +11,6 @@ import Button from '@mui/material/Button'
 import Card from '@mui/material/Card'
 import CardHeader from '@mui/material/CardHeader'
 import Checkbox from '@mui/material/Checkbox'
-import Chip from '@mui/material/Chip'
 import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
@@ -38,8 +37,11 @@ import { deleteInboundEmails, reprocessInboundEmails, undoInboundEmails } from '
 import { announceNavCountsChanged } from '@/hooks/useNavCounts'
 import { useConfirm } from '@/contexts/confirmContext'
 import { useTableViewState } from '@/hooks/useTableViewState'
+import ChannelIcon, { ChannelLabel } from '@/components/ChannelIcon'
 import tableStyles from '@core/styles/table.module.css'
 import { EMAIL_KIND_LABELS, EMAIL_STATUS_COLORS, channelLabel, dateTime, money, orderAmount } from '../channel-orders/channelOrderFormat'
+import { EmailStatusIcon, EmailStatusLabel } from './EmailStatus'
+import { ChannelOrderStatusIcon } from '../channel-orders/ChannelOrderStatus'
 import InboundEmailActions from './InboundEmailActions'
 import PdfDropZone from './PdfDropZone'
 
@@ -175,9 +177,11 @@ export default function InboundEmailsListTable( {emailData} )
 
           return (
             <Tooltip title={<>{channel}<br />{row.original.fromAddress}</>}>
-              <div className='flex flex-col max-is-[160px]'>
-                <Typography noWrap>{channel}</Typography>
-                <Typography noWrap variant='body2' color='text.secondary'>{row.original.fromAddress}</Typography>
+              <div className='flex items-center gap-2 max-is-[250px]'>
+                {row.original.channel
+                  ? <ChannelIcon channel={row.original.channel} named />
+                  : <i className='ri-mail-line text-textSecondary text-xl shrink-0' role='img' aria-label='Unknown source' />}
+                <Typography noWrap>{row.original.fromAddress}</Typography>
               </div>
             </Tooltip>
           )
@@ -195,9 +199,7 @@ export default function InboundEmailsListTable( {emailData} )
       columnHelper.accessor( 'status', {
         header: 'Status',
         cell: ({ row }) => {
-          const chip = <Chip size='small' variant='tonal' color={EMAIL_STATUS_COLORS[row.original.status]} label={row.original.status} />
-
-          return row.original.error ? <Tooltip title={row.original.error}>{chip}</Tooltip> : chip
+          return <EmailStatusIcon status={row.original.status} detail={row.original.error} />
         }
       } ),
       columnHelper.accessor( o => o.ChannelOrder?.externalOrderId ?? '', {
@@ -210,7 +212,10 @@ export default function InboundEmailsListTable( {emailData} )
             ? (
               <div className='flex flex-col' onClick={e => e.stopPropagation()}>
                 <Link href={`/channel-orders/${order.id}`}>#{order.externalOrderId}</Link>
-                <Typography variant='body2' color='text.secondary'>{money( orderAmount( order ) )} · {order.status}</Typography>
+                <div className='flex items-center gap-1'>
+                  <Typography variant='body2' color='text.secondary'>{money( orderAmount( order ) )}</Typography>
+                  <ChannelOrderStatusIcon status={order.status} size='small' />
+                </div>
               </div>
             )
             : <Typography color='text.secondary'>—</Typography>
@@ -269,10 +274,10 @@ export default function InboundEmailsListTable( {emailData} )
             label='Status'
             value={filters.status}
             onChange={e => updateView( {filters: {...filters, status: e.target.value}} )}
-            className='min-is-[140px]'
+            className='min-is-[160px]'
           >
             <MenuItem value=''>All</MenuItem>
-            {Object.keys( EMAIL_STATUS_COLORS ).map( s => <MenuItem key={s} value={s}>{s}</MenuItem> )}
+            {Object.keys( EMAIL_STATUS_COLORS ).map( s => <MenuItem key={s} value={s}><EmailStatusLabel status={s} /></MenuItem> )}
           </TextField>
           <TextField
             select
@@ -280,12 +285,12 @@ export default function InboundEmailsListTable( {emailData} )
             label='Channel'
             value={filters.channel}
             onChange={e => updateView( {filters: {...filters, channel: e.target.value}} )}
-            className='min-is-[160px]'
+            className='min-is-[240px]'
           >
             <MenuItem value=''>All</MenuItem>
             <MenuItem value={UNRECOGNIZED}>Unrecognized</MenuItem>
             {channels.length > 0 && <Divider />}
-            {channels.map( c => <MenuItem key={c} value={c}>{channelLabel( c )}</MenuItem> )}
+            {channels.map( c => <MenuItem key={c} value={c}><ChannelLabel channel={c} /></MenuItem> )}
           </TextField>
         </div>
         <div className='flex flex-wrap gap-4 max-sm:is-full'>

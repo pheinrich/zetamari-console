@@ -63,6 +63,13 @@ export function orderAmount( order )
 
 export const ORDER_STATUS_COLORS = {new: 'info', accepted: 'success', dismissed: 'secondary'}
 
-export const EMAIL_STATUS_COLORS = {received: 'warning', parsed: 'success', ignored: 'secondary', failed: 'error'}
+// Each status's Remix icon, and its name in a picker - see ChannelOrderStatus.jsx
+export const ORDER_STATUS_ICONS = {new: 'ri-inbox-line', accepted: 'ri-shopping-bag-3-line', dismissed: 'ri-eye-off-line'}
+export const ORDER_STATUS_LABELS = {new: 'New', accepted: 'Accepted', dismissed: 'Dismissed'}
+
+export const EMAIL_STATUS_COLORS = {received: 'info', parsed: 'success', ignored: 'secondary', failed: 'error'}
+
+// Each status's Remix icon, shown with it - see channel-emails/EmailStatus.jsx
+export const EMAIL_STATUS_ICONS = {received: 'ri-mail-unread-line', parsed: 'ri-mail-check-line', ignored: 'ri-eye-off-line', failed: 'ri-close-circle-line'}
 
 export const EMAIL_KIND_LABELS = {'new-order': 'New order', other: 'Other notice', unrecognized: 'Unrecognized', forward: 'Forward'}

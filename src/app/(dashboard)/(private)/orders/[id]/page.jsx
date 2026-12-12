@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import Grid from '@mui/material/Grid2'
@@ -10,10 +9,11 @@ import Typography from '@mui/material/Typography'
 
 import { readOrder, readOrderProductOptions } from '@/db/actions/order'
 import CustomerName from '@/components/CustomerName'
-import { channelLabel, shipDateText } from '../../channel-orders/channelOrderFormat'
+import { shipDateText } from '../../channel-orders/channelOrderFormat'
 import OrderDetailActions from './OrderDetailActions'
 import OrderLinesTable from './OrderLinesTable'
 import OrderShipments from './OrderShipments'
+import ChannelOrderRef from '../../channel-orders/ChannelOrderRef'
 
 const ORIGIN_LABELS = {
   explicit: 'Explicit (customer requested)',
@@ -42,9 +42,10 @@ export default async function OrderPage( {params} )
               <Typography variant='h4'>Order #{order.id}</Typography>
               <CustomerName customer={order.Customer} />
               {order.ChannelOrders.map( c => (
-                <Link key={c.id} href={`/channel-orders/${c.id}`}>
-                  From {channelLabel( c.channel )} #{c.externalOrderId}
-                </Link>
+                <div key={c.id} className='flex items-center gap-2'>
+                  <Typography>From</Typography>
+                  <ChannelOrderRef order={c} href={`/channel-orders/${c.id}`} />
+                </div>
               ) )}
             </div>
             <div className='flex items-center gap-4'>

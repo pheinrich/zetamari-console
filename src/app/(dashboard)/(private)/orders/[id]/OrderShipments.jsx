@@ -30,6 +30,7 @@ import NumberSpinner from '@/components/NumberSpinner'
 import { SortHeader, useSort } from '@/components/sortable'
 import tableStyles from '@core/styles/table.module.css'
 import MarkShipmentDialog from '../../shipments/MarkShipmentDialog'
+import { OrderStatusLabel, orderStatus } from '../OrderStatus'
 import {
   CARRIER_MODES, SHIPMENT_STEPS, STEP_COLORS, TRANSPORT_MODES, TRANSPORT_MODE_LABELS, addressLines, whyNotMark,
 } from '@/utils/shipments'
@@ -47,11 +48,6 @@ const SHIPMENT_LINE_SORTS = {
   picked: l => Number( l.picked ),
 }
 
-const FULFILLMENT_TEXT = {
-  shipped: 'Shipped',
-  'partly shipped': 'Partly shipped',
-  'in fulfillment': 'Being fulfilled',
-}
 
 // An Order's Shipments - see CONTEXT.md's Shipment entry. A new one
 // carries everything the Order has left; picking is done row by row -
@@ -92,11 +88,15 @@ export default function OrderShipments( {order} )
   const allocated = order.fulfillment.allocated
   const left = order.lines.reduce( (n, l) => n + Math.max( 0, Number( l.quantity ) - (allocated[l.productId] ?? 0) ), 0 )
 
-  const status = [
-    FULFILLMENT_TEXT[order.fulfillment.status] ?? 'Nothing shipped yet',
-    order.completedOn ? `on ${order.completedOn}` : null,
-    left ? `${left} ${left === 1 ? 'item' : 'items'} not on a shipment` : null,
-  ].filter( Boolean ).join( ' · ' )
+  const status = (
+    <>
+      <OrderStatusLabel status={orderStatus( order.fulfillment.status )} />
+      {[
+        order.completedOn ? ` on ${order.completedOn}` : null,
+        left ? ` · ${left} ${left === 1 ? 'item' : 'items'} not on a shipment` : null,
+      ]}
+    </>
+  )
 
   // Runs a server action, then reports and refreshes
   function act( work, success )
