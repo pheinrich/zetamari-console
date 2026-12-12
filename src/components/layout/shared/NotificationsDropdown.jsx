@@ -23,6 +23,7 @@ import classnames from 'classnames'
 import PerfectScrollbar from 'react-perfect-scrollbar'
 
 // Component Imports
+import NavbarTooltip from './NavbarTooltip'
 import CustomAvatar from '@core/components/mui/Avatar'
 
 // Config Imports
@@ -135,18 +136,20 @@ const NotificationDropdown = ({ notifications }) => {
 
   return (
     <>
-      <IconButton ref={anchorRef} onClick={handleToggle} className='!text-textPrimary'>
-        <Badge
-          color='error'
-          className='cursor-pointer'
-          variant='dot'
-          overlap='circular'
-          invisible={notificationCount === 0}
-          anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
-        >
-          <i className='ri-notification-2-line' />
-        </Badge>
-      </IconButton>
+      <NavbarTooltip title='Notifications' menuOpen={open}>
+        <IconButton ref={anchorRef} onClick={handleToggle} className='!text-textPrimary' aria-label='Notifications'>
+          <Badge
+            color='error'
+            className='cursor-pointer'
+            variant='dot'
+            overlap='circular'
+            invisible={notificationCount === 0}
+            anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+          >
+            <i className='ri-notification-2-line' />
+          </Badge>
+        </IconButton>
+      </NavbarTooltip>
       <Popper
         open={open}
         transition

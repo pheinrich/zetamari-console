@@ -16,6 +16,7 @@ import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, C
 import { Title, Description } from '@radix-ui/react-dialog'
 
 // Component Imports
+import NavbarTooltip from '../NavbarTooltip'
 import DefaultSuggestions from './DefaultSuggestions'
 import NoResult from './NoResult'
 
@@ -183,9 +184,11 @@ const NavSearch = () => {
   return (
     <>
       {isBreakpointReached || settings.layout === 'horizontal' ? (
-        <IconButton className='text-textPrimary' onClick={() => setOpen(true)}>
-          <i className='ri-search-line text-textPrimary' />
-        </IconButton>
+        <NavbarTooltip title='Search ⌘K' menuOpen={open}>
+          <IconButton className='text-textPrimary' onClick={() => setOpen(true)} aria-label='Search'>
+            <i className='ri-search-line text-textPrimary' />
+          </IconButton>
+        </NavbarTooltip>
       ) : (
         <div className='flex items-center gap-2 cursor-pointer' onClick={() => setOpen(true)}>
           <IconButton className='text-textPrimary' onClick={() => setOpen(true)}>
