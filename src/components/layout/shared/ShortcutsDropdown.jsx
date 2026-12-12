@@ -13,17 +13,22 @@ import Fade from '@mui/material/Fade'
 import Paper from '@mui/material/Paper'
 import ClickAwayListener from '@mui/material/ClickAwayListener'
 import Typography from '@mui/material/Typography'
-import Tooltip from '@mui/material/Tooltip'
 import Divider from '@mui/material/Divider'
 import Grid from '@mui/material/Grid2'
 import useMediaQuery from '@mui/material/useMediaQuery'
 
 // Third Party Components
 import classnames from 'classnames'
+import { useStore } from 'react-redux'
 import PerfectScrollbar from 'react-perfect-scrollbar'
+
+// Store Imports
+import { setTableView } from '@/redux-store/slices/tableView'
 
 // Component Imports
 import CustomAvatar from '@core/components/mui/Avatar'
+import shortcuts from './shortcuts'
+import NavbarTooltip from './NavbarTooltip'
 
 // Config Imports
 import themeConfig from '@configs/themeConfig'
@@ -43,7 +48,9 @@ const ScrollWrapper = ({ children, hidden }) => {
   }
 }
 
-const ShortcutsDropdown = ({ shortcuts }) => {
+// Its shortcuts are in shortcuts.js - imported here, not passed in, as
+// some carry functions, which a server component can't pass
+const ShortcutsDropdown = () => {
   // States
   const [open, setOpen] = useState(false)
 
@@ -55,6 +62,17 @@ const ShortcutsDropdown = ({ shortcuts }) => {
   const hidden = useMediaQuery(theme => theme.breakpoints.down('lg'))
   const isSmallScreen = useMediaQuery(theme => theme.breakpoints.down('sm'))
   const { settings } = useSettings()
+  const store = useStore()
+
+  // A shortcut landing on a list in a given state (see shortcuts.js) sets
+  // that list's saved view on the way
+  const applyView = shortcut => {
+    if (!shortcut.view) return
+
+    const { key, view } = shortcut.view
+
+    store.dispatch(setTableView({ key, view: view(store.getState().tableViewReducer[key]) }))
+  }
 
   const handleClose = useCallback(() => {
     setOpen(false)
@@ -79,9 +97,11 @@ const ShortcutsDropdown = ({ shortcuts }) => {
 
   return (
     <>
-      <IconButton ref={anchorRef} onClick={handleToggle} className='!text-textPrimary'>
-        <i className='ri-star-smile-line' />
-      </IconButton>
+      <NavbarTooltip title='Shortcuts' menuOpen={open}>
+        <IconButton ref={anchorRef} onClick={handleToggle} className='!text-textPrimary' aria-label='Shortcuts'>
+          <i className='ri-star-smile-line' />
+        </IconButton>
+      </NavbarTooltip>
       <Popper
         open={open}
         transition
@@ -112,24 +132,6 @@ const ShortcutsDropdown = ({ shortcuts }) => {
                     <Typography variant='h5' className='flex-auto'>
                       Shortcuts
                     </Typography>
-                    <Tooltip
-                      title='Add Shortcut'
-                      placement={placement === 'bottom-end' ? 'left' : 'right'}
-                      slotProps={{
-                        popper: {
-                          sx: {
-                            '& .MuiTooltip-tooltip': {
-                              transformOrigin:
-                                placement === 'bottom-end' ? 'right center !important' : 'right center !important'
-                            }
-                          }
-                        }
-                      }}
-                    >
-                      <IconButton size='small' className='text-textPrimary'>
-                        <i className='ri-add-line' />
-                      </IconButton>
-                    </Tooltip>
                   </div>
                   <Divider />
                   <ScrollWrapper hidden={hidden}>
@@ -143,17 +145,15 @@ const ShortcutsDropdown = ({ shortcuts }) => {
                         >
                           <Link
                             href={shortcut.url}
+                            onClick={() => applyView(shortcut)}
                             className='flex items-center flex-col p-6 gap-3 bs-full hover:bg-actionHover'
                           >
                             <CustomAvatar size={50} className='bg-actionSelected text-textPrimary'>
                               <i className={classnames('text-[1.625rem]', shortcut.icon)} />
                             </CustomAvatar>
-                            <div className='flex flex-col items-center text-center'>
-                              <Typography className='font-medium' color='text.primary'>
-                                {shortcut.title}
-                              </Typography>
-                              <Typography variant='body2'>{shortcut.subtitle}</Typography>
-                            </div>
+                            <Typography className='font-medium text-center' color='text.primary'>
+                              {shortcut.title}
+                            </Typography>
                           </Link>
                         </Grid>
                       ))}

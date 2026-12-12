@@ -26,6 +26,9 @@ import { signOut, useSession } from 'next-auth/react'
 // Hook Imports
 import { useSettings } from '@core/hooks/useSettings'
 
+// Component Imports
+import NavbarTooltip from './NavbarTooltip'
+
 // Styled component for badge content
 const BadgeContentSpan = styled('span')({
   width: 8,
@@ -85,13 +88,15 @@ const UserDropdown = () => {
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         className='mis-2'
       >
-        <Avatar
-          ref={anchorRef}
-          alt={session?.user?.name || ''}
-          src={session?.user?.image || ''}
-          onClick={handleDropdownOpen}
-          className='cursor-pointer bs-[38px] is-[38px]'
-        />
+        <NavbarTooltip title='Account' menuOpen={open}>
+          <Avatar
+            ref={anchorRef}
+            alt={session?.user?.name || ''}
+            src={session?.user?.image || ''}
+            onClick={handleDropdownOpen}
+            className='cursor-pointer bs-[38px] is-[38px]'
+          />
+        </NavbarTooltip>
       </Badge>
       <Popper
         open={open}
