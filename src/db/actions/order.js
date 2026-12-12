@@ -276,6 +276,44 @@ async function fulfillmentByOrderId( orderIds )
   return result
 }
 
+// The same for every Order at once, for the lists - only what
+// orderFulfillment() needs (Shipments' Lines as {productId, quantity}, no
+// products), read as plain rows: with thousands of Orders, building a
+// Sequelize instance per joined row was most of the lists' load time.
+async function allFulfillments()
+{
+  const [shipments, shipmentLines, lines] = await Promise.all( [
+    Shipment.findAll( {attributes: ['id', 'orderId', 'pickedAt', 'packedAt', 'documentedAt', 'handedOffAt'], order: [['id', 'ASC']], raw: true} ),
+    ShipmentLine.findAll( {attributes: ['shipmentId', 'productId', 'quantity'], raw: true} ),
+    OrderProduct.findAll( {attributes: ['orderId', 'productId', 'quantity'], raw: true} ),
+  ] )
+
+  const linesByShipmentId = {}
+
+  for( const l of shipmentLines )
+    (linesByShipmentId[l.shipmentId] ??= []).push( l )
+
+  const result = {}
+  const entry = orderId => result[orderId] ??= {shipments: [], lines: []}
+
+  for( const s of shipments )
+    entry( s.orderId ).shipments.push( {...s, Lines: linesByShipmentId[s.id] ?? [], step: shipmentStep( s )} )
+
+  for( const l of lines )
+    entry( l.orderId ).lines.push( l )
+
+  return orderId => {
+    const e = result[orderId] ?? {shipments: [], lines: []}
+
+    e.fulfillment ??= orderFulfillment( e.lines, e.shipments )
+
+    return e
+  }
+}
+
+// What a list needs to name a customer - see utils/customerName.js
+const CUSTOMER_NAME_ATTRIBUTES = ['id', 'company', 'firstName', 'lastName', 'email', 'phone']
+
 export async function readOrder( id )
 {
   const session = await auth()
@@ -383,49 +421,27 @@ export async function readOrders()
 
   await sequelize.sync()
 
-  const orders = await Order.findAll( {
-    include: [
-      {model: Person, as: 'Customer'},
-      GroutingDay,
-      {model: ChannelOrder, attributes: ['id', 'channel', 'externalOrderId', 'shippingMethod'], through: {attributes: []}},
-    ],
-    order: [['createdOn', 'DESC']],
-  } )
-
-  if( 0 === orders.length )
-    return []
-
-  // COUNT(orderId), not COUNT(id) - OrderProduct has no id column (see
-  // its model's doc comment). orderId is NOT NULL, so this counts rows
-  // per group exactly the same way.
-  const counts = await OrderProduct.findAll( {
-    where: {orderId: orders.map( o => o.id )},
-    attributes: [
-      'orderId',
-      [Sequelize.fn( 'COUNT', Sequelize.col( 'orderId' ) ), 'count'],
-      [Sequelize.fn( 'SUM', Sequelize.col( 'quantity' ) ), 'units'],
-    ],
-    group: ['orderId'],
-  } )
-
-  const countByOrderId = {}
-  const unitsByOrderId = {}
-
-  for( const c of counts )
-  {
-    countByOrderId[c.orderId] = Number( c.get( 'count' ) )
-    unitsByOrderId[c.orderId] = Number( c.get( 'units' ) )
-  }
-
-  const fulfillments = await fulfillmentByOrderId( orders.map( o => o.id ) )
+  // All at once - the fulfillments are every Order's, so they needn't
+  // wait for the Orders' ids
+  const [orders, fulfillments] = await Promise.all( [
+    Order.findAll( {
+      include: [
+        {model: Person, as: 'Customer', attributes: CUSTOMER_NAME_ATTRIBUTES},
+        {model: GroutingDay, attributes: ['id', 'date']},
+        {model: ChannelOrder, attributes: ['id', 'channel', 'externalOrderId', 'shippingMethod'], through: {attributes: []}},
+      ],
+      order: [['createdOn', 'DESC']],
+    } ),
+    allFulfillments(),
+  ] )
 
   return orders.map( o => {
-    const {fulfillment} = fulfillments[o.id]
+    const {lines, fulfillment} = fulfillments( o.id )
 
     return withAtRisk( {
       ...o.toJSON(),
-      itemCount: countByOrderId[o.id] || 0,
-      unitCount: unitsByOrderId[o.id] || 0,
+      itemCount: lines.length,
+      unitCount: lines.reduce( (n, l) => n + Number( l.quantity ?? 0 ), 0 ),
       packedOn: fulfillment.packedOn,
       completedOn: fulfillment.completedOn,
       fulfillmentStatus: fulfillment.status,
@@ -448,17 +464,19 @@ export async function readPipelineOrders()
 
   await sequelize.sync()
 
-  const orders = await Order.findAll( {include: {model: Person, as: 'Customer'}, order: [['id', 'ASC']]} )
+  const [orders, fulfillments] = await Promise.all( [
+    Order.findAll( {include: {model: Person, as: 'Customer'}, order: [['id', 'ASC']]} ),
+    allFulfillments(),
+  ] )
 
   if( !orders.length )
     return {orders: [], products: {}}
 
-  const fulfillments = await fulfillmentByOrderId( orders.map( o => o.id ) )
   const result = []
 
   for( const o of orders )
   {
-    const {lines, shipments, fulfillment} = fulfillments[o.id]
+    const {lines, shipments, fulfillment} = fulfillments( o.id )
 
     if( fulfillment.status === 'shipped' )
       continue

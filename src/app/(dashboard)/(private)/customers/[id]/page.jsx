@@ -15,6 +15,7 @@ import { customerContactName, customerDisplayName } from '@/utils/customerName'
 import { emailMarketingLabel } from '../customerFormat'
 import CustomAvatar from '@core/components/mui/Avatar'
 import CustomerDetailActions from './CustomerDetailActions'
+import CustomerOrdersTable from './CustomerOrdersTable'
 import CustomerSourceEditor from './CustomerSourceEditor'
 import { addressLines } from '@/utils/addresses'
 
@@ -165,30 +166,7 @@ export default async function CustomerPage( {params} )
         </Grid>
 
         <Grid size={{ xs: 12 }}>
-          <Card>
-            <CardHeader title='Order History' />
-            <CardContent>
-              {0 === orders.length ? (
-                <Typography color='text.secondary'>No orders yet.</Typography>
-              ) : (
-                <div className='flex flex-col gap-3'>
-                  {orders.map( order => (
-                    <div key={order.id} className='flex flex-wrap items-center justify-between gap-2'>
-                      <div className='flex flex-col'>
-                        {/* No standalone /orders/[id] admin page exists yet in
-                            this app (only the demo apps/ecommerce/orders
-                            section) - shown as plain text rather than a
-                            dead link until that page exists. */}
-                        <Typography className='font-medium'>Order #{order.id}</Typography>
-                        <Typography variant='caption' color='text.secondary'>{order.createdOn}</Typography>
-                      </div>
-                      <Typography color='text.secondary'>{order.itemCount} item{1 === order.itemCount ? '' : 's'}</Typography>
-                    </div>
-                  ) )}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          <CustomerOrdersTable orders={orders} />
         </Grid>
       </Grid>
     </>

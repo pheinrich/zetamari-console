@@ -67,6 +67,27 @@ export default function OrderShipments( {order} )
   const [addressing, setAddressing] = useState( null )   // the Shipment whose ship-to is being edited
   const [marking, setMarking] = useState( null )   // {shipment, step} being marked done
   const [, startRefresh] = useTransition()
+  const [edits, setEdits] = useState( {} )   // shipment id -> {field: value} saved but not yet back from the server
+
+  // An edit is shown until the refreshed Order carries it
+  useEffect( () => {
+    setEdits( current => {
+      const left = {}
+
+      for( const [id, fields] of Object.entries( current ) )
+      {
+        const shipment = order.shipments.find( s => String( s.id ) === id )
+
+        // A blank is stored as null
+        const pending = Object.fromEntries( Object.entries( fields ).filter( ([field, value]) => shipment && (shipment[field] || null) !== (value || null) ) )
+
+        if( Object.keys( pending ).length )
+          left[id] = pending
+      }
+
+      return left
+    } )
+  }, [order] )
 
   const allocated = order.fulfillment.allocated
   const left = order.lines.reduce( (n, l) => n + Math.max( 0, Number( l.quantity ) - (allocated[l.productId] ?? 0) ), 0 )
@@ -110,6 +131,25 @@ export default function OrderShipments( {order} )
     return result
   }
 
+  // A transport, carrier or tracking edit, saved in the background like a
+  // pick: shown at once, and nothing is disabled while it saves - so Tab
+  // from one field lands in the next, rather than on a field disabled
+  // under it.
+  async function update( shipment, fields )
+  {
+    setEdits( current => ({...current, [shipment.id]: {...current[shipment.id], ...fields}}) )
+
+    const result = await updateShipment( shipment.id, fields )
+
+    if( result.error )
+    {
+      toast.error( result.error )
+      setEdits( ({[shipment.id]: _, ...rest}) => rest )
+    }
+
+    startRefresh( () => router.refresh() )
+  }
+
   async function remove( shipment )
   {
     if( await confirm( `Delete Shipment #${shipment.id}? Its products go back to being unshipped.`, {confirmText: 'Delete', destructive: true} ) )
@@ -137,13 +177,13 @@ export default function OrderShipments( {order} )
         {order.shipments.map( shipment => (
           <ShipmentPanel
             key={shipment.id}
-            shipment={shipment}
+            shipment={edits[shipment.id] ? {...shipment, ...edits[shipment.id]} : shipment}
             disabled={isPending}
             onPick={pick}
             onAdvance={step => setMarking( {shipment, step} )}
             onRevert={() => act( () => revertShipment( shipment.id ), r => `Shipment #${shipment.id}: back to ${r.step}` )}
             onEditAddress={() => setAddressing( shipment )}
-            onUpdate={fields => act( () => updateShipment( shipment.id, fields ) )}
+            onUpdate={fields => update( shipment, fields )}
             onDelete={() => remove( shipment )}
           />
         ) )}
