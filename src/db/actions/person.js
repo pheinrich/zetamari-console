@@ -1,11 +1,14 @@
 'use server'
 
 import { notFound, unauthorized } from 'next/navigation'
+
 import { Op, Sequelize } from 'sequelize'
 import bcrypt from 'bcryptjs'
+
 import Address from '@/db/models/Address'
 import Person from '@/db/models/Person'
 import Role from '@/db/models/Role'
+
 // Side-effect import - wires up Person.belongsToMany(Role) (setRoles()
 // below) and the reverse association. Not referenced directly here.
 import '@/db/models/PersonRole'
@@ -104,6 +107,7 @@ export async function readUsers()
     unauthorized()
 
   await sequelize.sync()
+
   const people = await Person.findAll( {
     where: {password: {[Op.ne]: null}},
     attributes: PUBLIC_ATTRIBUTES,
