@@ -114,17 +114,37 @@ export async function readShipments()
 
   await sequelize.sync()
 
-  const rows = await Shipment.findAll( {
-    include: [
-      {model: Order, attributes: ['id', 'createdOn', 'promisedDate'], include: {model: Person, as: 'Customer'}},
-      {model: ShipmentLine, as: 'Lines', include: {model: Product, attributes: ['id', 'sku', 'name', 'units']}},
-    ],
-    order: [['id', 'DESC']],
-  } )
+  // Only what the list shows and checks (see whyNotMark()), read as plain
+  // rows - Shipments and their lines separately, so neither join fans
+  // out: with thousands of Shipments, building a Sequelize instance per
+  // joined row (and sending every customer's whole record) made this page
+  // slow to load.
+  const [rows, lines] = await Promise.all( [
+    Shipment.findAll( {
+      attributes: ['id', 'orderId', 'transportMode', 'carrier', 'service', 'tracking', 'createdOn', 'pickedAt', 'packedAt', 'documentedAt', 'handedOffAt'],
+      include: {model: Order, attributes: ['id'], include: {model: Person, as: 'Customer', attributes: ['id', 'company', 'firstName', 'lastName', 'email', 'phone']}},
+      order: [['id', 'DESC']],
+      raw: true,
+      nest: true,
+    } ),
+    ShipmentLine.findAll( {
+      attributes: ['id', 'shipmentId', 'productId', 'quantity', 'picked'],
+      include: {model: Product, attributes: ['id', 'sku']},
+      order: [['id', 'ASC']],
+      raw: true,
+      nest: true,
+    } ),
+  ] )
+
+  const linesByShipmentId = {}
+
+  for( const l of lines )
+    (linesByShipmentId[l.shipmentId] ??= []).push( {...l, quantity: Number( l.quantity ), picked: Number( l.picked )} )
 
   return rows.map( s => ({
-    ...s.toJSON(),
+    ...s,
+    Order: {...s.Order, Customer: s.Order.Customer?.id == null ? null : s.Order.Customer},
     step: shipmentStep( s ),
-    Lines: s.Lines.map( l => ({...l.toJSON(), quantity: Number( l.quantity ), picked: Number( l.picked )}) ),
+    Lines: linesByShipmentId[s.id] ?? [],
   }) )
 }
