@@ -235,7 +235,7 @@ export default function ShipmentsListTable( {shipments} )
             label='Step'
             value={filters.step}
             onChange={e => updateView( {filters: {...filters, step: e.target.value}} )}
-            className='min-is-[160px]'
+            className='min-is-[180px]'
           >
             <MenuItem value='open'>Not handed off</MenuItem>
             <MenuItem value=''>All</MenuItem>
@@ -247,7 +247,7 @@ export default function ShipmentsListTable( {shipments} )
             label='Transport'
             value={filters.mode}
             onChange={e => updateView( {filters: {...filters, mode: e.target.value}} )}
-            className='min-is-[160px]'
+            className='min-is-[180px]'
           >
             <MenuItem value=''>All</MenuItem>
             {TRANSPORT_MODES.map( m => <MenuItem key={m} value={m}>{TRANSPORT_MODE_LABELS[m]}</MenuItem> )}

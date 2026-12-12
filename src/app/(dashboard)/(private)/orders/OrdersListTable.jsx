@@ -11,7 +11,6 @@ import Card from '@mui/material/Card'
 import CardHeader from '@mui/material/CardHeader'
 import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
-import Chip from '@mui/material/Chip'
 import Divider from '@mui/material/Divider'
 import IconButton from '@mui/material/IconButton'
 import MenuItem from '@mui/material/MenuItem'
@@ -37,20 +36,16 @@ import { announceNavCountsChanged } from '@/hooks/useNavCounts'
 import { useTableViewState } from '@/hooks/useTableViewState'
 import CarrierIcon from '@/components/CarrierIcon'
 import CustomerName from '@/components/CustomerName'
+import { ChannelLabel } from '@/components/ChannelIcon'
 import { customerContactName, customerDisplayName, customerFullName } from '@/utils/customerName'
 import { multiFieldFuzzyFilter } from '@/utils/multiFieldFuzzyFilter'
 import tableStyles from '@core/styles/table.module.css'
 import { useConfirm } from '@/contexts/confirmContext'
 import ChannelOrderRef from '../channel-orders/ChannelOrderRef'
-import { channelLabel, channelOrderText, shipDateText } from '../channel-orders/channelOrderFormat'
+import { OrderStatusIcon, OrderStatusLabel, STATUS_ORDER, orderStatus as fulfillmentStatus } from './OrderStatus'
+import { channelOrderText, shipDateText } from '../channel-orders/channelOrderFormat'
 
-// An Order's status is its fulfillment (utils/shipments.js's
-// orderFulfillment()), least to most along - 'open' is none yet
-const STATUS_ORDER = ['open', 'in fulfillment', 'partly shipped', 'shipped']
-const STATUS_LABELS = {open: 'Open', 'in fulfillment': 'In fulfillment', 'partly shipped': 'Partly shipped', shipped: 'Shipped'}
-const STATUS_COLORS = {open: 'secondary', 'in fulfillment': 'info', 'partly shipped': 'warning', shipped: 'success'}
-
-const orderStatus = order => order.fulfillmentStatus ?? 'open'
+const orderStatus = order => fulfillmentStatus( order.fulfillmentStatus )
 
 // The Channel filter's value for orders from no channel - not a channel
 // name, so it can't collide with one.
@@ -209,7 +204,12 @@ export default function OrdersListTable( {orderData} )
               {row.original.ChannelOrders.map( c => <ChannelOrderRef key={c.id} order={c} /> )}
             </div>
           )
-          : <Typography className='font-medium' color='text.primary'>Direct</Typography>
+          : (
+            <div className='flex items-center gap-2'>
+              <i className='ri-user-line text-textSecondary text-xl shrink-0' aria-hidden />
+              <Typography color='text.primary'>Direct</Typography>
+            </div>
+          )
       } ),
       columnHelper.accessor( 'unitCount', {
         header: 'Items',
@@ -252,19 +252,7 @@ export default function OrdersListTable( {orderData} )
         id: 'fulfillment',
         header: 'Status',
         enableGlobalFilter: false,   // its value is only a sort position
-        cell: ({ row }) => {
-          const status = orderStatus( row.original )
-          const {completedOn} = row.original
-
-          return (
-            <Chip
-              size='small'
-              variant='tonal'
-              color={STATUS_COLORS[status]}
-              label={completedOn ? `${STATUS_LABELS[status]} ${completedOn}` : STATUS_LABELS[status]}
-            />
-          )
-        }
+        cell: ({ row }) => <OrderStatusIcon status={orderStatus( row.original )} completedOn={row.original.completedOn} />
       } ),
       columnHelper.accessor( 'actions', {
         header: 'Actions',
@@ -332,10 +320,10 @@ export default function OrdersListTable( {orderData} )
             label='Status'
             value={filters.status}
             onChange={e => updateView( {filters: {...filters, status: e.target.value}} )}
-            className='min-is-[140px]'
+            className='min-is-[170px]'
           >
             <MenuItem value=''>All</MenuItem>
-            {STATUS_ORDER.map( s => <MenuItem key={s} value={s}>{STATUS_LABELS[s]}</MenuItem> )}
+            {STATUS_ORDER.map( s => <MenuItem key={s} value={s}><OrderStatusLabel status={s} /></MenuItem> )}
           </TextField>
           <TextField
             select
@@ -343,12 +331,17 @@ export default function OrdersListTable( {orderData} )
             label='Channel'
             value={filters.channel}
             onChange={e => updateView( {filters: {...filters, channel: e.target.value}} )}
-            className='min-is-[160px]'
+            className='min-is-[240px]'
           >
             <MenuItem value=''>All</MenuItem>
-            <MenuItem value={DIRECT}>Direct</MenuItem>
+            <MenuItem value={DIRECT}>
+              <span className='flex items-center gap-2'>
+                <i className='ri-user-line text-textSecondary text-xl shrink-0' aria-hidden />
+                Direct
+              </span>
+            </MenuItem>
             {channels.length > 0 && <Divider />}
-            {channels.map( c => <MenuItem key={c} value={c}>{channelLabel( c )}</MenuItem> )}
+            {channels.map( c => <MenuItem key={c} value={c}><ChannelLabel channel={c} /></MenuItem> )}
           </TextField>
         </div>
         <div className='flex flex-wrap gap-4 max-sm:is-full'>

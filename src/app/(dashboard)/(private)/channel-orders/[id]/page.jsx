@@ -13,11 +13,14 @@ import { readChannelOrder, readLiveClassOptions, readProductOptions } from '@/db
 import tableStyles from '@core/styles/table.module.css'
 import InboundEmailActions from '../../channel-emails/InboundEmailActions'
 import {
-  EMAIL_KIND_LABELS, EMAIL_STATUS_COLORS, ORDER_STATUS_COLORS, buyerNames, channelLabel, dateTime, money, shipDateText,
+  EMAIL_KIND_LABELS, buyerNames, channelLabel, dateTime, money, shipDateText,
 } from '../channelOrderFormat'
 import LineClassPicker from '../LineClassPicker'
 import LineProductPicker from '../LineProductPicker'
 import { channelOrderShipDate } from '@/utils/shipDate'
+import ChannelOrderRef from '../ChannelOrderRef'
+import ChannelOrderStatusChip from '../ChannelOrderStatus'
+import { EmailStatusIcon } from '../../channel-emails/EmailStatus'
 import ChannelOrderActions from './ChannelOrderActions'
 import { addressLines } from '@/utils/shipments'
 
@@ -57,11 +60,11 @@ export default async function ChannelOrderPage( {params} )
         <Card>
           <CardContent className='flex flex-wrap items-center justify-between gap-6'>
             <div className='flex flex-col gap-1'>
-              <Typography variant='h4'>{channelLabel( order.channel )} #{order.externalOrderId}</Typography>
+              <ChannelOrderRef order={order} variant='h4' />
               <NameLines {...buyerNames( order )} />
             </div>
             <div className='flex flex-wrap items-center gap-4'>
-              <Chip variant='tonal' color={ORDER_STATUS_COLORS[order.status]} label={order.status} />
+              <ChannelOrderStatusChip status={order.status} size='medium' />
               {!order.linesComplete && <Chip variant='tonal' color='warning' label='incomplete' />}
               <ChannelOrderActions order={order} />
             </div>
@@ -185,7 +188,7 @@ export default async function ChannelOrderPage( {params} )
                     <td>{dateTime( email.receivedAt )}</td>
                     <td><Link href={`/channel-emails/${email.id}`}>{email.subject || '(no subject)'}</Link></td>
                     <td>{EMAIL_KIND_LABELS[email.kind] ?? '—'}</td>
-                    <td><Chip size='small' variant='tonal' color={EMAIL_STATUS_COLORS[email.status]} label={email.status} /></td>
+                    <td><EmailStatusIcon status={email.status} detail={email.error} /></td>
                     <td><InboundEmailActions email={email} size='small' afterUndoHref='/channel-orders' /></td>
                   </tr>
                 ) )}

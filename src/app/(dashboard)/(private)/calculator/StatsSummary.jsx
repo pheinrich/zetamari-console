@@ -427,20 +427,13 @@ function PricingTable( {
               sx={{
                 fontSize: '0.8125rem',
 
-                // The theme's MuiSelect override (@core/theme/overrides/
-                // select.jsx) absolutely-positions the dropdown arrow
-                // (right: '1rem', ~1.375rem wide for a 'small' input - see
-                // its iconStyles()/MuiInputBase-inputSizeSmall rule)
-                // rather than reserving space for it via padding, so the
-                // select's own text otherwise runs right up against it (and
-                // the left edge) with no breathing room. The arrow's own
-                // left edge sits ~2.375rem (1rem + 1.375rem) in from the
-                // right, so paddingInlineEnd has to clear THAT, not just
-                // leave a couple pixels - !important since the override's
-                // own specificity otherwise wins.
+                // A little tighter at the left than the theme's default;
+                // the theme's MuiSelect override (@core/theme/overrides/
+                // select.jsx) now leaves room for the arrow at the right.
+                // !important since the input's own padding rule otherwise
+                // wins.
                 '& .MuiSelect-select': {
                   paddingInlineStart: '0.75rem !important',
-                  paddingInlineEnd: '2.75rem !important',
                 },
               }}
             >
@@ -584,7 +577,6 @@ function WeightTable( {rows, rowsByKey, weight, factorsByKey, include, onInclude
                 fontSize: '0.8125rem',
                 '& .MuiSelect-select': {
                   paddingInlineStart: '0.75rem !important',
-                  paddingInlineEnd: '2.75rem !important',
                 },
               }}
             >

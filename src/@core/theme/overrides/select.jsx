@@ -28,7 +28,15 @@ const select = {
     styleOverrides: {
       select: ({ theme, ownerState }) => ({
         ...(ownerState.variant === 'outlined' && {
-          minHeight: '1.5em'
+          minHeight: '1.5em',
+
+          // Room for the arrow, which iconStyles() places absolutely
+          // (1rem in, up to 1.375rem wide - its left edge ~2.375rem from
+          // the right) rather than MUI's 32px allowance assumes: without
+          // this a selection runs right up to it. 3rem leaves a gap, and
+          // a long text selection ends in an ellipsis clear of it.
+          // !important - MUI's own padding rule is more specific.
+          paddingInlineEnd: '3rem !important'
         }),
         '&[aria-expanded="true"] ~ i, &[aria-expanded="true"] ~ svg': {
           transform: 'rotate(180deg)'
