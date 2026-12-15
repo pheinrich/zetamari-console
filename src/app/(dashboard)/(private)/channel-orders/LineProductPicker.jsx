@@ -40,12 +40,12 @@ const label = p => p.create ? p.name : `${p.sku} - ${p.name}`
 const group = o => o.create ? 'Not listed' : o.suggested ? 'Suggested' : 'All products'
 
 // The Product cell of a Channel Order Line: its match (a link), or
-// "unmatched" - and, while the order is under review, a picker to match
-// it by hand. The picker opens on suggestions ranked for this line (see
+// "unmatched" - and, unless the order was dismissed, a picker to match it
+// by hand (on an accepted order that only records what the channel sold). The picker opens on suggestions ranked for this line (see
 // suggest.js); typing searches every Product by SKU and name. When the
 // line's SKU isn't the chosen Product's own, "remember" (on by default)
 // keeps the SKU as a Product Alias, matching it on future orders and on
-// every other open line now. "Create a new product…" makes one from the
+// every other unmatched line now. "Create a new product…" makes one from the
 // line (NewProductDialog) and matches it.
 export default function LineProductPicker( {line, products, editable} )
 {

@@ -154,7 +154,7 @@ export default async function ChannelOrderPage( {params} )
                     <td className='min-is-[240px] max-is-[560px] whitespace-normal'>
                       {line.classSeat
                         ? <LineClassPicker line={line} classes={classes} editable={order.status === 'new'} />
-                        : <LineProductPicker line={line} products={products} editable={order.status === 'new'} />}
+                        : <LineProductPicker line={line} products={products} editable={order.status !== 'dismissed'} />}
                       {line.description && (
                         <Typography variant='body2' color='text.secondary' className='break-words mbs-1'>{line.description}</Typography>
                       )}

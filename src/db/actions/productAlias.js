@@ -8,7 +8,7 @@ import Product from '@/db/models/Product'
 import ProductAlias from '@/db/models/ProductAlias'
 import sequelize from '@/db/sequelize'
 import { auth } from '@/lib/auth'
-import { matchOpenLinesWithSku } from '@/libs/channelOrders/matching'
+import { matchUnmatchedLinesWithSku } from '@/libs/channelOrders/matching'
 
 // Product Aliases - channel SKUs known to mean a Product (see
 // ProductAlias.js). Created by matching a Channel Order Line by hand, or
@@ -100,7 +100,7 @@ async function saveAlias( alias, {sku, productId} )
       else
         await ProductAlias.create( {sku, productId}, {transaction} )
 
-      return {success: true, matched: await matchOpenLinesWithSku( sku, productId, transaction )}
+      return {success: true, matched: await matchUnmatchedLinesWithSku( sku, productId, transaction )}
     } )
   }
   catch( error )
