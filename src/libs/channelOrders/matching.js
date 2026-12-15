@@ -35,6 +35,10 @@ export async function matchSkus( skus, transaction )
   ] )
 }
 
+// Channel Orders whose lines can be matched to Products: under review, or
+// accepted (matching those fixes history without touching the Order).
+export const MATCHABLE_STATUSES = ['new', 'accepted']
+
 // Records that channel SKU `sku` means `productId` (re-pointing an alias
 // that meant something else). Not when `sku` is some Product's own SKU -
 // that always matches that Product. Returns whether an alias was kept.
@@ -55,13 +59,15 @@ export async function rememberAlias( sku, productId, channel, transaction )
   return true
 }
 
-// Matches every unmatched line with SKU `sku` on an order still under
-// review ('new') to `productId`; returns how many lines it matched.
-export async function matchOpenLinesWithSku( sku, productId, transaction )
+// Matches every unmatched line with SKU `sku` to `productId`, on orders
+// under review ('new') or already accepted (a line's product only records
+// what the channel sold - the Order keeps its own Pieces), but not on
+// dismissed ones. Returns how many lines it matched.
+export async function matchUnmatchedLinesWithSku( sku, productId, transaction )
 {
   const lines = await ChannelOrderLine.findAll( {
     where: {sku: {[Op.ne]: null}, productId: null},
-    include: [{model: ChannelOrder, attributes: [], where: {status: 'new'}}],
+    include: [{model: ChannelOrder, attributes: [], where: {status: MATCHABLE_STATUSES}}],
     attributes: ['id', 'sku'],
     transaction,
   } )

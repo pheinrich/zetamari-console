@@ -87,7 +87,7 @@ export default function AliasesDialog( {open, onClose} )
 
         const n = result.matched
 
-        toast.success( n ? `${success} - and matched ${n} open line${n === 1 ? '' : 's'}` : success )
+        toast.success( n ? `${success} - and matched ${n} line${n === 1 ? '' : 's'} with no product` : success )
         setAliases( await readAllProductAliases() )
         resolve( true )
         router.refresh()
@@ -119,7 +119,7 @@ export default function AliasesDialog( {open, onClose} )
       <DialogTitle>SKU Aliases</DialogTitle>
       <DialogContent className='flex flex-col gap-4'>
         <Typography color='text.secondary'>
-          Other SKUs that channel orders use for our products. Changes apply to new orders and to unmatched lines still under review.
+          Other SKUs that channel orders use for our products. Changes apply to new orders and to unmatched lines on orders that weren't dismissed.
         </Typography>
         {failed && <Typography color='error'>Couldn&apos;t load the aliases. Close this and try again.</Typography>}
         {!failed && !aliases && <Typography color='text.secondary'>Loading...</Typography>}

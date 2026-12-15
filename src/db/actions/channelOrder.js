@@ -18,7 +18,7 @@ import { markOrdersScheduleStale } from '@/db/actions/scheduling'
 import { acceptChannelOrder as accept, isClassSeatLine, previewAccept, unacceptChannelOrder as unaccept } from '@/libs/channelOrders/accept'
 import { liveClassOptions } from '@/libs/channelOrders/classSeats'
 import { etsyConnection } from '@/libs/channelOrders/etsyApi'
-import { matchOpenLinesWithSku, rememberAlias } from '@/libs/channelOrders/matching'
+import { MATCHABLE_STATUSES, matchUnmatchedLinesWithSku, rememberAlias } from '@/libs/channelOrders/matching'
 import { deleteInboundEmail as deleteEmail, processInboundEmail, refreshChannelOrderFromApi, undoInboundEmail as undoProcessing } from '@/libs/channelOrders/ingest'
 import { isPdf, readPdf } from '@/libs/channelOrders/pdf'
 import { auth } from '@/lib/auth'
@@ -135,16 +135,17 @@ export async function readProductOptions()
   return products.map( p => p.toJSON() )
 }
 
-// Lines still to be matched to a Product on orders under review, each
-// with its order, for the unmatched-lines queue. Class seats aren't
-// Products - they're matched to a class on their order's page.
-export async function readUnmatchedLines()
+// Lines still to be matched to a Product, each with its order, for the
+// unmatched-lines queue: on orders under review, or with `accepted` also
+// on accepted ones (history - e.g. recast QuickBooks sales). Class seats
+// aren't Products - they're matched to a class on their order's page.
+export async function readUnmatchedLines( {accepted = false} = {} )
 {
   await requireSession()
 
   const lines = await ChannelOrderLine.findAll( {
     where: {productId: null, liveClassId: null},
-    include: [{model: ChannelOrder, where: {status: 'new'}, attributes: ['id', 'channel', 'externalOrderId', 'orderedOn', 'buyerCompany', 'buyerName']}],
+    include: [{model: ChannelOrder, where: {status: accepted ? MATCHABLE_STATUSES : 'new'}, attributes: ['id', 'channel', 'externalOrderId', 'orderedOn', 'buyerCompany', 'buyerName', 'status']}],
     order: [['sku', 'ASC'], ['id', 'ASC']],
   } )
 
@@ -183,10 +184,12 @@ export async function matchChannelOrderLineClass( lineId, liveClassId )
 }
 
 // Matches one Channel Order Line to a Product (or unmatches it, with
-// productId null), on an order still under review. With `remember`, the
-// line's SKU also becomes a Product Alias - so later orders with that SKU
-// match on arrival - and every other open line with the same SKU is
-// matched now. Returns how many other lines that matched.
+// productId null), on an order under review or accepted - on an accepted
+// one it only records what the channel sold; the Order keeps its Pieces.
+// With `remember`, the line's SKU also becomes a Product Alias - so later
+// orders with that SKU match on arrival - and every other unmatched line
+// with the same SKU is matched now. Returns how many other lines that
+// matched.
 export async function matchChannelOrderLine( lineId, productId, {remember = false} = {} )
 {
   await requireSession()
@@ -196,7 +199,7 @@ export async function matchChannelOrderLine( lineId, productId, {remember = fals
   if( !line )
     notFound()
 
-  if( line.ChannelOrder.status !== 'new' )
+  if( !MATCHABLE_STATUSES.includes( line.ChannelOrder.status ) )
     return {error: `This order is ${line.ChannelOrder.status} - restore it to new first`}
 
   if( productId && !await Product.count( {where: {id: productId}} ) )
@@ -210,7 +213,7 @@ export async function matchChannelOrderLine( lineId, productId, {remember = fals
     if( remember && productId && line.sku )
     {
       remembered = await rememberAlias( line.sku, productId, line.ChannelOrder.channel, transaction )
-      alsoMatched = await matchOpenLinesWithSku( line.sku, productId, transaction )
+      alsoMatched = await matchUnmatchedLinesWithSku( line.sku, productId, transaction )
     }
 
     return {success: true, remembered, alsoMatched}

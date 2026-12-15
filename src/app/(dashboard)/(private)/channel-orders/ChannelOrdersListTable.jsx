@@ -73,6 +73,9 @@ export default function ChannelOrdersListTable( {orderData, etsy, etsyOutcome} )
   // Lines still to match on orders under review - see /channel-orders/unmatched
   const unmatchedCount = orderData.filter( o => o.status === 'new' ).reduce( (n, o) => n + o.lineCount - o.matchedCount, 0 )
 
+  // ...and on accepted ones, which can still be matched for the record
+  const acceptedUnmatchedCount = orderData.filter( o => o.status === 'accepted' ).reduce( (n, o) => n + o.lineCount - o.matchedCount, 0 )
+
   const router = useRouter()
   const [aliasesOpen, setAliasesOpen] = useState( false )
   const { view, updateView, onSortingChange, onPaginationChange } = useTableViewState( 'channelOrders', DEFAULT_VIEW )
@@ -179,6 +182,11 @@ export default function ChannelOrdersListTable( {orderData, etsy, etsyOutcome} )
             {unmatchedCount > 0 && (
               <Button component={Link} href='/channel-orders/unmatched' variant='tonal' color='warning' startIcon={<i className='ri-links-line' />}>
                 {unmatchedCount} unmatched line{unmatchedCount === 1 ? '' : 's'}
+              </Button>
+            )}
+            {unmatchedCount === 0 && acceptedUnmatchedCount > 0 && (
+              <Button component={Link} href='/channel-orders/unmatched?orders=accepted' variant='text' color='secondary' startIcon={<i className='ri-links-line' />}>
+                {acceptedUnmatchedCount} unmatched on accepted orders
               </Button>
             )}
             <Button variant='outlined' color='secondary' onClick={() => setAliasesOpen( true )} startIcon={<i className='ri-price-tag-3-line' />}>
