@@ -19,6 +19,12 @@
  * reported, not guessed at, as are Etsy orders the console has no record
  * of at all.
  *
+ * Some Etsy sales were entered with another payment type (or none): one
+ * whose note names an Etsy order that agrees with it is taken the same
+ * way, and <pairs.csv> (columns QuickBooks and Etsy: a QuickBooks sale's
+ * number and the Etsy order it is) names the rest - a paired sale need
+ * only match the Etsy order's total less tax, whatever its date.
+ *
  * The buyer gets Etsy as a CustomerSource if they lack it. Etsy's buyer
  * ID isn't recorded: the order email names the buyer by username, which
  * the API doesn't give, and accept.js matches buyers on that.
@@ -27,9 +33,10 @@
  * (a refresh token rotates on use, so one connection serves both): a
  * refreshed pair is saved back there even on a dry run.
  *
- * Usage: node src/db/scripts/import-etsy-history.mjs --db=dev|prod [--apply]
+ * Usage: node src/db/scripts/import-etsy-history.mjs --db=dev|prod [--pairs=<pairs.csv>] [--apply]
  * Without --apply everything is done and then rolled back: a dry run.
  */
+import { readFileSync } from 'fs'
 import { createRequire } from 'module'
 
 const require = createRequire( import.meta.url )
@@ -41,12 +48,28 @@ const mysql = require( 'mysql2/promise' )
 const args = process.argv.slice( 2 )
 const db = args.find( a => a.startsWith( '--db=' ) )?.slice( 5 )
 const apply = args.includes( '--apply' )
+const pairsPath = args.find( a => a.startsWith( '--pairs=' ) )?.slice( 8 )
 const url = {dev: process.env.DEV_DATABASE_URL, prod: process.env.PROD_DATABASE_URL}[db]
 
 if( !url || !process.env.ETSY_API_KEY || !process.env.ETSY_SHARED_SECRET )
 {
-  console.error( 'Usage: node src/db/scripts/import-etsy-history.mjs --db=dev|prod [--apply]  (needs ETSY_API_KEY, ETSY_SHARED_SECRET)' )
+  console.error( 'Usage: node src/db/scripts/import-etsy-history.mjs --db=dev|prod [--pairs=<pairs.csv>] [--apply]  (needs ETSY_API_KEY, ETSY_SHARED_SECRET)' )
   process.exit( 1 )
+}
+
+// QuickBooks sale number -> Etsy order number, from <pairs.csv>
+const pairs = new Map()
+
+if( pairsPath )
+{
+  const [head, ...rows] = readFileSync( pairsPath, 'utf8' ).replace( /^\ufeff/, '' ).trim().split( /\r?\n/ ).map( l => l.split( ',' ).map( c => c.trim() ) )
+  const [qboCol, etsyCol] = [head.indexOf( 'QuickBooks' ), head.indexOf( 'Etsy' )]
+
+  if( qboCol < 0 || etsyCol < 0 )
+    throw new Error( `${pairsPath} needs QuickBooks and Etsy columns` )
+
+  for( const row of rows )
+    pairs.set( row[qboCol], row[etsyCol] )
 }
 
 const API_URL = 'https://api.etsy.com/v3'
@@ -136,10 +159,11 @@ const report = {corrected: [], near: [], mismatched: [], several: [], alreadyEts
 try
 {
   const sales = await q( `
-    SELECT o.id, o.externalOrderId, o.orderedOn, o.total, o.notes, o.customerId,
+    SELECT o.id, o.externalOrderId, o.orderedOn, o.total, o.notes, o.customerId, o.paymentType,
       (SELECT GROUP_CONCAT( l.orderId ) FROM ChannelOrderOrders l WHERE l.channelOrderId = o.id) AS orderIds
     FROM ChannelOrders o
-    WHERE o.channel = 'quickbooks' AND o.paymentType = 'Etsy Payments' AND o.status = 'accepted'` )
+    WHERE o.channel = 'quickbooks' AND o.status = 'accepted'
+      AND (o.paymentType = 'Etsy Payments' OR o.notes REGEXP '[0-9]{9,10}' OR o.externalOrderId IN (?))`, [[...pairs.keys(), '']] )
 
   const existingEtsy = new Set( (await q( "SELECT externalOrderId FROM ChannelOrders WHERE channel = 'etsy'" )).map( r => r.externalOrderId ) )
 
@@ -156,8 +180,25 @@ try
   for( const sale of sales )
   {
     const ids = noted( sale )
+    const paired = pairs.get( sale.externalOrderId )
+    const etsyPaid = sale.paymentType === 'Etsy Payments'
 
-    if( ids.length !== 1 )
+    if( paired )
+    {
+      const r = receiptById.get( paired )
+
+      if( r && Math.abs( lessTax( r ) - Number( sale.total ) ) < TOLERANCE )
+        etsyIdOf.set( sale, paired )
+      else
+        report.mismatched.push( `${label( sale )}: paired with Etsy ${paired}${r ? `, $${lessTax( r )} before tax` : ', which Etsy doesn\'t have'}` )
+    }
+    else if( !etsyPaid )
+    {
+      // Paid otherwise: only when its note names an Etsy order that agrees
+      if( ids.length === 1 && fits( receiptById.get( ids[0] ), sale, 5 ) )
+        etsyIdOf.set( sale, ids[0] )
+    }
+    else if( ids.length !== 1 )
       report.several.push( `${label( sale )}: names ${ids.join( ', ' ) || 'no Etsy order'}` )
     else if( fits( receiptById.get( ids[0] ), sale, 5 ) )
       etsyIdOf.set( sale, ids[0] )
@@ -322,7 +363,7 @@ try
       report.notInConsole.push( `Etsy ${id} (${pacificDate( r.created_timestamp )}, $${money( r.grandtotal )}${r.refunds?.length ? ', refunded' : ''}${r.status ? `, ${r.status}` : ''})` )
   }
 
-  console.log( `Etsy orders since ${SINCE}: ${receipts.length}; QuickBooks sales paid with Etsy Payments: ${sales.length}` )
+  console.log( `Etsy orders since ${SINCE}: ${receipts.length}; QuickBooks sales considered (paid with Etsy Payments, naming an Etsy order, or paired): ${sales.length}` )
   console.log( `Imported ${stats.imported} Etsy Channel Orders (${stats.lines} lines, ${stats.matchedLines} matched to products by SKU), linked to ${stats.linkedOrders} Orders; dismissed ${stats.dismissed} QuickBooks copies; Etsy added as a source for ${stats.sources} customers` )
 
   for( const [key, title] of [
