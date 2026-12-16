@@ -45,9 +45,10 @@ const group = o => o.create ? 'Not listed' : o.suggested ? 'Suggested' : 'All pr
 // suggest.js); typing searches every Product by SKU and name. When the
 // line's SKU isn't the chosen Product's own, "remember" (on by default)
 // keeps the SKU as a Product Alias, matching it on future orders and on
-// every other unmatched line now. "Create a new product…" makes one from the
-// line (NewProductDialog) and matches it.
-export default function LineProductPicker( {line, products, editable} )
+// every other unmatched line now. "Create a new product…" makes one from
+// the line (NewProductDialog) and matches it. With `fill`, the picker takes
+// its cell's width (in a fixed-layout table) instead of a minimum of its own.
+export default function LineProductPicker( {line, products, editable, fill = false} )
 {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -102,7 +103,7 @@ export default function LineProductPicker( {line, products, editable} )
 
   if( !editing )
     return (
-      <div className='flex items-center gap-1'>
+      <div className='flex flex-wrap items-center gap-1'>
         {line.Product
           ? <Link href={`/products/${line.Product.id}`}>{line.Product.name}</Link>
           : <Chip size='small' variant='tonal' color='warning' label='unmatched' />}
@@ -117,7 +118,7 @@ export default function LineProductPicker( {line, products, editable} )
     )
 
   return (
-    <div className='flex flex-col gap-1' style={{minInlineSize: 340}}>
+    <div className='flex flex-col gap-1' style={fill ? undefined : {minInlineSize: 340}}>
       <Autocomplete
         size='small'
         options={options}
@@ -153,7 +154,7 @@ export default function LineProductPicker( {line, products, editable} )
           label={<small>Remember {line.sku} as {choice.sku}</small>}
         />
       )}
-      <div className='flex gap-2'>
+      <div className='flex flex-wrap gap-2'>
         <Button size='small' variant='contained' disabled={!choice || isPending} onClick={() => save( choice.id )}>Match</Button>
         {line.Product && <Button size='small' color='warning' disabled={isPending} onClick={() => save( null )}>Unmatch</Button>}
         <Button size='small' color='secondary' disabled={isPending} onClick={() => { setEditing( false ); setChoice( null ) }}>Cancel</Button>
