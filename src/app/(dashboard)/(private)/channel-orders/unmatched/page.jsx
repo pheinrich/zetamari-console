@@ -38,11 +38,20 @@ export default async function UnmatchedLinesPage( {searchParams} )
         )}
       />
       {lines.length ? (
-        <div className='overflow-x-auto'>
-          <table className={tableStyles.table}>
-            <thead>
-              <tr><th>Channel SKU</th><th>Description</th><th>Order</th><th>Qty</th><th>Unit price</th><th>Product</th></tr>
-            </thead>
+        // Fixed layout so the table fits the card: long SKUs, descriptions
+        // and names wrap rather than pushing the Product column off-screen
+        <table className={tableStyles.table} style={{tableLayout: 'fixed', whiteSpace: 'normal', overflowWrap: 'anywhere'}}>
+          <colgroup>
+            <col style={{inlineSize: '15%'}} />
+            <col />
+            <col style={{inlineSize: '18%'}} />
+            <col style={{inlineSize: '4.5rem'}} />
+            <col style={{inlineSize: '7rem'}} />
+            <col style={{inlineSize: '30%'}} />
+          </colgroup>
+          <thead>
+            <tr><th>Channel SKU</th><th>Description</th><th>Order</th><th>Qty</th><th>Unit price</th><th>Product</th></tr>
+          </thead>
             <tbody>
               {lines.map( line => (
                 <tr key={line.id}>
@@ -55,12 +64,11 @@ export default async function UnmatchedLinesPage( {searchParams} )
                   </td>
                   <td>{line.quantity ?? '—'}</td>
                   <td>{money( line.unitPrice )}</td>
-                  <td><LineProductPicker line={line} products={products} editable /></td>
+                  <td><LineProductPicker line={line} products={products} editable fill /></td>
                 </tr>
               ) )}
             </tbody>
           </table>
-        </div>
       ) : (
         <CardContent><Typography color='text.secondary'>{accepted ? 'Every line on a new or accepted channel order has a product.' : 'Every line on a new channel order has a product.'}</Typography></CardContent>
       )}
