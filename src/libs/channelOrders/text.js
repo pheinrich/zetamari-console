@@ -97,10 +97,13 @@ export function cityStateZip( text )
 }
 
 // Phone fields arrive as junk like "0--" when the buyer left them
-// blank - only keep values with enough digits to be a real number.
+// blank - only keep values with enough digits to be a real number. A US
+// number's +1 is dropped ("+15124844357" -> "5124844357").
 export function phone( text )
 {
   const s = clean( text )
+  const us = s?.match( /^\+1[\s.-]*(.*)$/ )
+  const number = us && us[1].replace( /\D/g, '' ).length === 10 ? us[1] : s
 
-  return s.replace( /\D/g, '' ).length >= 7 ? s : null
+  return number && number.replace( /\D/g, '' ).length >= 7 ? number : null
 }

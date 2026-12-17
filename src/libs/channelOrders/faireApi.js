@@ -7,6 +7,8 @@
 // Integrations), FAIRE_API_KEY. The API's order id is the email's order
 // number lowercased, prefixed "bo_" ("AJBDYYWBBT" -> "bo_ajbdyywbbt").
 
+import { phone } from './text.js'
+
 const BASE_URL = 'https://www.faire.com/external-api/v2'
 
 const cents = money => (money?.amount_minor ?? 0) / 100
@@ -70,7 +72,7 @@ export async function fetchFaireOrder( externalOrderId )
       state: order.address.state_code || order.address.state || null,
       postalCode: order.address.postal_code || null,
       country: order.address.country_code || order.address.country || null,
-      phone: order.address.phone_number || null,
+      phone: phone( order.address.phone_number ),
       email: null,
     } : null,
   }
