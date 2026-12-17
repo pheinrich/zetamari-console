@@ -9,12 +9,14 @@ import { toast } from 'react-toastify'
 import Alert from '@mui/material/Alert'
 import Autocomplete from '@mui/material/Autocomplete'
 import Button from '@mui/material/Button'
+import Checkbox from '@mui/material/Checkbox'
 import Chip from '@mui/material/Chip'
 import CircularProgress from '@mui/material/CircularProgress'
 import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
+import FormControlLabel from '@mui/material/FormControlLabel'
 import InputAdornment from '@mui/material/InputAdornment'
 import MenuItem from '@mui/material/MenuItem'
 import Select from '@mui/material/Select'
@@ -33,6 +35,8 @@ import { defaultShipDate } from '@/utils/shipDate'
 import { unitInputProps } from '@/utils/units'
 
 const PRESET_DAYS = [30, 60, 90]
+
+const QBO_LABELS = {SalesReceipt: 'sales receipt', Invoice: 'invoice (with its payment)', Estimate: 'estimate'}
 
 const REASONS = {'buyer ID': 'same buyer ID', email: 'same email', channel: 'the channel', company: 'same company', name: 'same name'}
 
@@ -56,6 +60,7 @@ export default function AcceptDialog( {order, open, onClose} )
   const [quantities, setQuantities] = useState( {} )
   const [search, setSearch] = useState( '' )
   const [found, setFound] = useState( [] )
+  const [quickbooks, setQuickbooks] = useState( true )
 
   const newOption = useMemo( () => preview && ({
     id: 'new',
@@ -74,6 +79,7 @@ export default function AcceptDialog( {order, open, onClose} )
       setLeadTime( null )
       setCustomAmount( '' )
       setQuantities( {} )
+      setQuickbooks( !!p.qbo?.connected )
       setCustomer( p.candidates.find( c => c.id === p.customerId ) ?? null )
     } )
   }, [open, order.id] )
@@ -133,7 +139,7 @@ export default function AcceptDialog( {order, open, onClose} )
   function submit()
   {
     startTransition( async () => {
-      const result = await acceptChannelOrder( order.id, {customerId: customer.id, promisedDate, quantities} )
+      const result = await acceptChannelOrder( order.id, {customerId: customer.id, promisedDate, quantities, quickbooks: quickbooks && !!preview.qbo?.connected} )
 
       announceNavCountsChanged()
 
@@ -143,6 +149,7 @@ export default function AcceptDialog( {order, open, onClose} )
       const seats = result.seatCount ? `${result.seatCount} class seat${result.seatCount === 1 ? '' : 's'} enrolled` : null
 
       toast.success( [result.orderId && `Accepted as Order #${result.orderId}`, seats].filter( Boolean ).join( '; ' ) || 'Accepted - already enrolled' )
+      announceQbo( result.qbo )
       onClose()
       router.refresh()
     } )
@@ -284,6 +291,16 @@ export default function AcceptDialog( {order, open, onClose} )
         )}
       </DialogContent>
       <DialogActions>
+        {preview?.qbo && (
+          <FormControlLabel
+            className='mie-auto'
+            disabled={!preview.qbo.connected}
+            control={<Checkbox checked={quickbooks && preview.qbo.connected} onChange={e => setQuickbooks( e.target.checked )} />}
+            label={preview.qbo.connected
+              ? `Start a QuickBooks ${QBO_LABELS[preview.qbo.type]}${preview.qbo.environment === 'production' ? '' : ' (sandbox)'}`
+              : 'QuickBooks isn\'t connected (Settings)'}
+          />
+        )}
         <Button color='secondary' onClick={onClose}>Cancel</Button>
         <Button variant='contained' disabled={!preview || blocking.length > 0 || missingQuantity || !customer || isPending} onClick={submit}>
           Accept
@@ -291,4 +308,20 @@ export default function AcceptDialog( {order, open, onClose} )
       </DialogActions>
     </Dialog>
   )
+}
+
+// Toasts what became of the QuickBooks document (see
+// libs/quickbooksSales.js): made, with any warnings, or why not.
+export function announceQbo( qbo )
+{
+  if( !qbo )
+    return
+
+  if( qbo.error )
+    return toast.error( `QuickBooks: ${qbo.error}`, {autoClose: false} )
+
+  const label = {SalesReceipt: 'Sales Receipt', Invoice: 'Invoice', Estimate: 'Estimate'}[qbo.type]
+
+  toast.success( `QuickBooks ${label} ${qbo.docNumber ?? ''} started${qbo.paymentId ? ', with its payment' : ''}` )
+  qbo.warnings?.forEach( w => toast.warning( `QuickBooks: ${w}`, {autoClose: false} ) )
 }

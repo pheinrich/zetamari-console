@@ -41,6 +41,7 @@ export function parseEtsyOrder( text, subject, date )
 
       return {
         sku: null,
+        externalLineId: get( 'Transaction ID' ) || null,
         description: [get( 'Item' ), ...details].filter( Boolean ).join( ', ' ) || null,
         unitPrice: money( get( 'Item price' ) ),
         quantity: money( get( 'Quantity' ) ),

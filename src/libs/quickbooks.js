@@ -25,9 +25,6 @@ const DISCOVERY_TTL = 24 * 60 * 60 * 1000
 const SCOPES = 'com.intuit.quickbooks.accounting'
 const MINOR_VERSION = 75
 
-// The two documents the console handles, by QBO entity name.
-export const QBO_DOC_TYPES = ['SalesReceipt', 'Invoice']
-
 export function qboEnvironment()
 {
   return process.env.QBO_ENVIRONMENT === 'production' ? 'production' : 'sandbox'
@@ -148,6 +145,23 @@ export async function qboQuery( entity, query )
   return body.QueryResponse?.[entity] ?? []
 }
 
+// Every match, a page (QBO's 1,000 limit) at a time - `query` without
+// STARTPOSITION/MAXRESULTS.
+export async function qboQueryAll( entity, query )
+{
+  const all = []
+
+  for( let start = 1; ; start += 1000 )
+  {
+    const page = await qboQuery( entity, `${query} STARTPOSITION ${start} MAXRESULTS 1000` )
+
+    all.push( ...page )
+
+    if( page.length < 1000 )
+      return all
+  }
+}
+
 // One entity by id, e.g. qboRead('Invoice', '42').
 export async function qboRead( entity, id )
 {
@@ -170,7 +184,7 @@ async function qboRequest( path, init = {} )
   const credential = await ApiCredential.findByPk( provider() )
 
   if( !credential?.refreshToken )
-    throw new Error( 'QuickBooks isn\'t connected - use "Connect QuickBooks" on the QuickBooks page' )
+    throw new Error( 'QuickBooks isn\'t connected - use "Connect QuickBooks" in Settings' )
 
   return qboFetch( credential.accountId, await accessToken( credential ), path, init )
 }

@@ -14,6 +14,8 @@ import Person from '@/db/models/Person'
 import Product from '@/db/models/Product'
 import sequelize from '@/db/sequelize'
 import { seedDiscountIfEligible } from '@/db/actions/person'
+import { qboConnection } from '@/libs/quickbooks'
+import { createQboDoc, qboDocTypeFor, qboDocUrl } from '@/libs/quickbooksSales'
 import { markOrdersScheduleStale } from '@/db/actions/scheduling'
 import { acceptChannelOrder as accept, isClassSeatLine, previewAccept, unacceptChannelOrder as unaccept } from '@/libs/channelOrders/accept'
 import { liveClassOptions } from '@/libs/channelOrders/classSeats'
@@ -121,6 +123,10 @@ export async function readChannelOrder( id )
     emails: emails.map( e => e.toJSON() ),
     orderIds: links.map( l => l.orderId ),
     liveClassIds: [...new Set( seats.map( a => a.liveClassId ) )],
+    qbo: {
+      becomes: qboDocTypeFor( order.channel, order.Lines ),
+      url: qboDocUrl( order.qboDocType, order.qboDocId ),
+    },
   }
 }
 
@@ -232,7 +238,12 @@ export async function readAcceptPreview( id )
   if( !order )
     notFound()
 
-  return previewAccept( order )
+  const [preview, connection] = await Promise.all( [previewAccept( order ), qboConnection()] )
+
+  // What QuickBooks document accepting can start, when it's connected
+  const type = qboDocTypeFor( order.channel, preview.lines.map( l => ({liveClassId: l.classSeat ? true : null}) ) )
+
+  return {...preview, qbo: type && !order.qboDocId ? {type, connected: connection.connected, environment: connection.environment} : null}
 }
 
 // People matching typed text by name, company or email - for choosing a
@@ -274,13 +285,38 @@ export async function acceptChannelOrder( id, choices )
     if( result.seatCount )
       await seedDiscountIfEligible( result.customerId )
 
-    return {success: true, ...result}
+    // Its QuickBooks document, when asked for - a failure there doesn't
+    // undo the accept: it can be retried from the order's page
+    let qbo = null
+
+    if( choices?.quickbooks )
+      qbo = await createQboDoc( id ).then( withQboUrl, error => ({error: error.message}) )
+
+    return {success: true, ...result, qbo}
   }
   catch( error )
   {
     return {error: error.message}
   }
 }
+
+// Starts its QuickBooks document, for an accepted order that has none
+// (not asked for on accepting, or that failed then).
+export async function createChannelOrderQboDoc( id )
+{
+  await requireSession()
+
+  try
+  {
+    return {success: true, ...withQboUrl( await createQboDoc( id ) )}
+  }
+  catch( error )
+  {
+    return {error: error.message}
+  }
+}
+
+const withQboUrl = doc => ({...doc, url: qboDocUrl( doc.type, doc.id )})
 
 export async function unacceptChannelOrder( id )
 {

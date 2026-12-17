@@ -1,0 +1,17 @@
+---
+status: accepted
+---
+
+# Accepted channel orders start their QuickBooks documents
+
+Supersedes docs/adr/0001's "the console does not sync order data back into QBO". QuickBooks Online is still the system of record for accounting. What changes is that its sales documents no longer have to be typed in by hand from each channel's email. When a Channel Order is accepted, the console can start its QuickBooks document:
+
+- **Squarespace** becomes a Sales Receipt. If the order has class seats, it becomes an Invoice instead, with the payment Squarespace took recorded against it.
+- **Etsy** becomes a Sales Receipt.
+- **Every other channel** (Faire, IndieMe, Houzz, Artful Home, the galleries) becomes an Estimate, which is invoiced in QuickBooks when the order ships.
+
+The console fills in what the channel told it: customer, addresses, email, date, items by SKU, price, discount, shipping, class (Retail or Wholesale, WA or out of state), ship via, payment method, deposit account and reference numbers. QuickBooks numbers the document and computes the sales tax (Automated Sales Tax, from the ship-to). The document is only started: people still check and finish it in QuickBooks, and QuickBooks' version is the one that counts. The console keeps only a link (type, id, number) and never reads the document back or updates it.
+
+We chose this over a full two-way sync because the pain was retyping, not reconciling. A one-way, one-time push keeps QuickBooks authoritative and the console free of accounting state. It also means a document doesn't follow later changes to the order: unaccepting leaves it in QuickBooks, to void there if it's no longer wanted, and a split or combined Order doesn't change it.
+
+Data still flows from the console to QuickBooks only. The QuickBooks history import (2026-12) was a one-time backfill.

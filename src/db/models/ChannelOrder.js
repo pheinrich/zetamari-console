@@ -45,6 +45,16 @@ const ChannelOrder = sequelize.define(
     notes: { type: DataTypes.TEXT },
 
     customerId: { type: DataTypes.INTEGER, allowNull: true, references: { model: Person, key: 'id' } },
+
+    // The QuickBooks document made from it on accepting (see
+    // libs/quickbooksSales.js): 'SalesReceipt', 'Invoice' or 'Estimate',
+    // its QuickBooks id and number, the QuickBooks customer, and the
+    // payment recorded against an invoice.
+    qboDocType: { type: DataTypes.STRING( 16 ) },
+    qboDocId: { type: DataTypes.STRING( 32 ) },
+    qboDocNumber: { type: DataTypes.STRING( 32 ) },
+    qboCustomerId: { type: DataTypes.STRING( 32 ) },
+    qboPaymentId: { type: DataTypes.STRING( 32 ) },
     createdAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
   },
   {

@@ -20,6 +20,7 @@ const ChannelOrderLine = sequelize.define(
     description: { type: DataTypes.STRING( 1024 ) },
     unitPrice: { type: DataTypes.DECIMAL( 10, 2 ) },
     quantity: { type: DataTypes.FLOAT },
+    externalLineId: { type: DataTypes.STRING( 64 ) },   // the channel's id for the line (Etsy's transaction id)
     productId: { type: DataTypes.INTEGER, allowNull: true, references: { model: Product, key: 'id' } },
 
     // A class-seat line's Live Class (see libs/channelOrders/classSeats.js)

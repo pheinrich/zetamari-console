@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by 0010 (in part)
 ---
 
 # QuickBooks Online stays the system of record for accounting
