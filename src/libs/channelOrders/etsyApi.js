@@ -111,6 +111,7 @@ export async function fetchEtsyReceipt( receiptId )
 
   const lines = (receipt.transactions ?? []).map( t => ({
     sku: t.sku || null,
+    externalLineId: t.transaction_id ? String( t.transaction_id ) : null,
     description: [t.title, ...(t.variations ?? []).map( v => `${v.formatted_name}: ${v.formatted_value}` )].filter( Boolean ).join( ', ' ) || null,
     unitPrice: t.price ? t.price.amount / t.price.divisor : null,
     quantity: t.quantity,

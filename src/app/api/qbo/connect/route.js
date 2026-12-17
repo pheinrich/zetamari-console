@@ -24,7 +24,7 @@ export async function GET( request )
   }
   catch( error )
   {
-    return NextResponse.redirect( new URL( `/quickbooks?qbo=${encodeURIComponent( error.message )}`, request.url ) )
+    return NextResponse.redirect( new URL( `/settings?qbo=${encodeURIComponent( error.message )}`, request.url ) )
   }
 
   const response = NextResponse.redirect( start.url )

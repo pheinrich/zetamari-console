@@ -9,11 +9,13 @@ import { toast } from 'react-toastify'
 
 import Button from '@mui/material/Button'
 
-import { refreshChannelOrder, setChannelOrderStatus, unacceptChannelOrder } from '@/db/actions/channelOrder'
+import { createChannelOrderQboDoc, refreshChannelOrder, setChannelOrderStatus, unacceptChannelOrder } from '@/db/actions/channelOrder'
 import { announceNavCountsChanged } from '@/hooks/useNavCounts'
 
 import { channelLabel } from '../channelOrderFormat'
-import AcceptDialog from './AcceptDialog'
+import AcceptDialog, { announceQbo } from './AcceptDialog'
+
+const QBO_LABELS = {SalesReceipt: 'Sales Receipt', Invoice: 'Invoice', Estimate: 'Estimate'}
 
 export default function ChannelOrderActions( {order} )
 {
@@ -57,6 +59,18 @@ export default function ChannelOrderActions( {order} )
     } )
   }
 
+  function startQboDoc()
+  {
+    startTransition( async () => {
+      const result = await createChannelOrderQboDoc( order.id )
+
+      announceQbo( result.error ? {error: result.error} : result )
+
+      if( !result.error )
+        router.refresh()
+    } )
+  }
+
   // Back to review: deletes its Order(s), while none of their Pieces is
   // started, and the class seats it enrolled
   function unaccept()
@@ -76,6 +90,9 @@ export default function ChannelOrderActions( {order} )
         ].filter( Boolean ).join( ' and ' )
 
         toast.success( deleted ? `${deleted} deleted - back to review` : 'Back to review' )
+
+        if( order.qboDocId )
+          toast.warning( `QuickBooks ${QBO_LABELS[order.qboDocType]} ${order.qboDocNumber ?? ''} is still there - void or delete it in QuickBooks if it's no longer wanted`, {autoClose: false} )
         router.refresh()
       }
     } )
@@ -119,6 +136,15 @@ export default function ChannelOrderActions( {order} )
             Class #{id}
           </Button>
         ) )}
+        {order.qbo?.url ? (
+          <Button component='a' href={order.qbo.url} target='_blank' rel='noopener noreferrer' variant='outlined' startIcon={<i className='ri-book-2-line' />}>
+            QuickBooks {QBO_LABELS[order.qboDocType]} {order.qboDocNumber}
+          </Button>
+        ) : order.qbo?.becomes && (
+          <Button variant='outlined' disabled={isPending} onClick={startQboDoc} startIcon={<i className='ri-book-2-line' />}>
+            Start QuickBooks {QBO_LABELS[order.qbo.becomes]}
+          </Button>
+        )}
         <Button variant='outlined' color='secondary' disabled={isPending} onClick={unaccept} startIcon={<i className='ri-arrow-go-back-line' />}>
           Unaccept
         </Button>

@@ -6,7 +6,7 @@ import { completeQboAuthorization, qboRedirectUri } from '@/libs/quickbooks'
 // Intuit's redirect back after the company's owner approves (or declines)
 // access - the app's registered redirect URI. Checks the state against the
 // cookie /api/qbo/connect set, then stores the connection. Either way it
-// returns to the QuickBooks page with ?qbo=connected or ?qbo=<what failed>.
+// returns to Settings with ?qbo=connected or ?qbo=<what failed>.
 export const runtime = 'nodejs'
 
 const COOKIE = 'qbo_oauth'
@@ -41,7 +41,7 @@ export async function GET( request )
     }
   }
 
-  const response = NextResponse.redirect( new URL( `/quickbooks?qbo=${encodeURIComponent( outcome )}`, request.url ) )
+  const response = NextResponse.redirect( new URL( `/settings?qbo=${encodeURIComponent( outcome )}`, request.url ) )
 
   response.cookies.delete( {name: COOKIE, path: '/api/qbo'} )
 

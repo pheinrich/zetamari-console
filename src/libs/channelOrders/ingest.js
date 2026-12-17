@@ -363,6 +363,7 @@ async function replaceLines( channelOrderId, lines, transaction )
       channelOrderId,
       position,
       sku: line.sku,
+      externalLineId: line.externalLineId ?? null,
       description: line.description?.slice( 0, 1024 ) ?? null,
       unitPrice: line.unitPrice,
       quantity: line.quantity,
