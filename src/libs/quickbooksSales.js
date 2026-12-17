@@ -411,7 +411,7 @@ function inWashington( addresses, isClass )
   for( const address of addresses.filter( Boolean ) )
   {
     const state = stateOf( address )?.toLowerCase()
-    const country = address.country?.trim().toLowerCase()
+    const country = text( address.country ).toLowerCase()
 
     if( state )
       return state === 'wa' || state === 'washington'
@@ -428,12 +428,12 @@ const US = ['us', 'usa', 'united states', 'united states of america']
 // Its state, or one written into a free-form line ("Madison, WI  53704")
 function stateOf( address )
 {
-  if( address.state?.trim() )
-    return address.state.trim()
+  if( text( address.state ) )
+    return text( address.state )
 
-  const text = [address.street1, address.street2, address.city].filter( Boolean ).join( '\n' )
+  const lines = [address.street1, address.street2, address.city].filter( Boolean ).join( '\n' )
 
-  return [...text.matchAll( /,\s*([A-Z]{2})\b(?:\s+\d{5}(?:-\d{4})?)?\s*$/gm )].at( -1 )?.[1] ?? null
+  return [...lines.matchAll( /,\s*([A-Z]{2})\b(?:\s+\d{5}(?:-\d{4})?)?\s*$/gm )].at( -1 )?.[1] ?? null
 }
 
 // Squarespace's payment ("CC: VISA", "PayPal", "Link", "Apple Pay", ...)
@@ -577,11 +577,11 @@ function qboAddress( a, {withName = true} = {} )
   if( !a || !(a.street1 || a.city || a.postalCode) )
     return undefined
 
-  const lines = [withName && a.name, a.street1, a.street2]
-    .map( l => l?.trim() )
+  const lines = [withName ? a.name : null, a.street1, a.street2]
+    .map( l => (l == null ? '' : String( l )).trim() )
     .filter( (l, i, all) => l && all.findIndex( x => x?.toLowerCase() === l.toLowerCase() ) === i )
 
-  const country = a.country?.trim()
+  const country = text( a.country )
 
   return {
     ...Object.fromEntries( lines.slice( 0, 4 ).map( (l, i) => [`Line${i + 1}`, l] ) ),
@@ -632,6 +632,12 @@ function zip( a )
   const code = a.postalCode == null ? '' : String( a.postalCode ).trim()
 
   return /^\d{4}$/.test( code ) && (!a.country || US.includes( a.country.trim().toLowerCase() )) ? `0${code}` : code
+}
+
+// A field as trimmed text, whatever it holds ('' for none)
+function text( v )
+{
+  return (v == null ? '' : String( v )).trim()
 }
 
 const round = n => Math.round( n * 100 ) / 100

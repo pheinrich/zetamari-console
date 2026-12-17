@@ -62,9 +62,10 @@ export function parseSquarespaceOrder( html, subject )
         quantity: money( cells.eq( 1 ).text() ),
       } )
     }
-    else if( cells.length === 3 && /TOTAL/.test( cells.eq( 1 ).text() ) )
+    else if( cells.length === 3 && clean( cells.eq( 0 ).text() ) === '' && /\$/.test( cells.eq( 2 ).text() ) )
     {
-      // Totals: a column of labels beside a column of amounts.
+      // Totals: a column of labels beside a column of amounts - in one
+      // row (the template until 2026-12) or a row per total (since).
       const labels = brLines( $, cells.eq( 1 ).find( 'div' ).first() )
       const amounts = brLines( $, cells.eq( 2 ).find( 'div' ).first() )
 
