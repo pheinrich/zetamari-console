@@ -554,11 +554,10 @@ async function qboCustomer( person, order, address, dryRun )
     DisplayName: displayName.slice( 0, 100 ),
     GivenName: person.firstName || undefined,
     FamilyName: person.lastName || undefined,
-    CompanyName: person.company || undefined,
     PrimaryEmailAddr: email ? {Address: email} : undefined,
     PrimaryPhone: (person.phone || order.buyerPhone) ? {FreeFormNumber: person.phone || order.buyerPhone} : undefined,
-    BillAddr: qboAddress( address ),
-    ShipAddr: qboAddress( order.shipTo ?? address ),
+    BillAddr: qboAddress( address, {withName: false} ),
+    ShipAddr: qboAddress( order.shipTo ?? address, {withName: false} ),
   }
 
   if( dryRun )
@@ -569,19 +568,27 @@ async function qboCustomer( person, order, address, dryRun )
 
 // --- Helpers ---
 
-function qboAddress( a )
+// A document's address starts with the recipient's name, as QuickBooks'
+// own forms do; a customer record's doesn't (QuickBooks adds the name
+// itself), and neither carries a company line - the user fills one in
+// when it's wanted. A US address leaves out its country.
+function qboAddress( a, {withName = true} = {} )
 {
   if( !a || !(a.street1 || a.city || a.postalCode) )
     return undefined
 
-  const lines = [a.name, a.company, a.street1, a.street2].filter( Boolean )
+  const lines = [withName && a.name, a.street1, a.street2]
+    .map( l => l?.trim() )
+    .filter( (l, i, all) => l && all.findIndex( x => x?.toLowerCase() === l.toLowerCase() ) === i )
+
+  const country = a.country?.trim()
 
   return {
     ...Object.fromEntries( lines.slice( 0, 4 ).map( (l, i) => [`Line${i + 1}`, l] ) ),
     City: a.city || undefined,
     CountrySubDivisionCode: a.state || undefined,
     PostalCode: zip( a ) || undefined,
-    Country: a.country || undefined,
+    Country: country && !US.includes( country.toLowerCase() ) ? country : undefined,
   }
 }
 
