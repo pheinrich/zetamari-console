@@ -186,7 +186,19 @@ async function qboRequest( path, init = {} )
   if( !credential?.refreshToken )
     throw new Error( 'QuickBooks isn\'t connected - use "Connect QuickBooks" in Settings' )
 
-  return qboFetch( credential.accountId, await accessToken( credential ), path, init )
+  try
+  {
+    return await qboFetch( credential.accountId, await accessToken( credential ), path, init )
+  }
+  catch( error )
+  {
+    // Refused although it looked unexpired (revoked, or a stored expiry
+    // that was wrong): refresh once and retry
+    if( error.status !== 401 )
+      throw error
+
+    return qboFetch( credential.accountId, await accessToken( credential, {force: true} ), path, init )
+  }
 }
 
 async function qboFetch( realmId, token, path, init = {} )
@@ -216,9 +228,9 @@ async function qboFetch( realmId, token, path, init = {} )
   return body
 }
 
-async function accessToken( credential )
+async function accessToken( credential, {force = false} = {} )
 {
-  if( credential.accessToken && credential.accessTokenExpiresAt > new Date( Date.now() + 60_000 ) )
+  if( !force && credential.accessToken && credential.accessTokenExpiresAt > new Date( Date.now() + 60_000 ) )
     return credential.accessToken
 
   let tokens
@@ -276,6 +288,7 @@ function qboError( message, response )
   const error = new Error( tid ? `${message} [intuit_tid ${tid}]` : message )
 
   error.intuitTid = tid
+  error.status = response.status
   console.error( error.message )
 
   return error

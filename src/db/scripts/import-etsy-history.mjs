@@ -86,7 +86,7 @@ const COUNTRIES = {US: 'United States', CA: 'Canada', GB: 'United Kingdom', AU: 
 
 async function etsyToken()
 {
-  const prod = await mysql.createConnection( {uri: process.env.PROD_DATABASE_URL, dateStrings: true} )
+  const prod = await mysql.createConnection( {uri: process.env.PROD_DATABASE_URL, dateStrings: true, timezone: 'Z'} )
 
   try
   {

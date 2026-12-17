@@ -45,7 +45,8 @@ const apiUrl = sandbox ? 'https://sandbox-quickbooks.api.intuit.com' : 'https://
 const PAGE = 1000
 const ENTITIES = ['Customer', 'Item', 'SalesReceipt', 'Invoice']
 
-const connection = await mysql.createConnection( url )
+// timezone 'Z': the console reads these DATETIMEs as UTC
+const connection = await mysql.createConnection( {uri: url, timezone: 'Z'} )
 
 try
 {
