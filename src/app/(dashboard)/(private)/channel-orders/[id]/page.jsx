@@ -35,6 +35,10 @@ function Field( {label, children} )
 // Alias, or by hand), with a picker to match it while the order is new,
 // and the channel's description beneath it. A class-seat line (a class
 // bought on Squarespace) is matched to a Live Class instead.
+// Its server actions run here too: starting a QuickBooks document makes
+// several QuickBooks requests in a row.
+export const maxDuration = 60
+
 export default async function ChannelOrderPage( {params} )
 {
   const {id} = await params

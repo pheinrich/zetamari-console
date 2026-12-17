@@ -10,7 +10,7 @@ import Product from '@/db/models/Product'
 import { isClassSeatLine } from '@/libs/channelOrders/accept'
 import { localDate } from '@/libs/channelOrders/classSeats'
 import { fetchEtsyReceipt } from '@/libs/channelOrders/etsyApi'
-import { qboEnvironment, qboQuery, qboQueryAll, qboSave } from '@/libs/quickbooks'
+import { qboEnvironment, qboQuery, qboSave } from '@/libs/quickbooks'
 import { customerDisplayName, personName } from '@/utils/customerName'
 
 // The QuickBooks document an accepted Channel Order becomes - see
@@ -117,7 +117,7 @@ export async function createQboDoc( channelOrderId, {dryRun = false} = {} )
     throw new Error( 'It has no customer yet' )
 
   const warnings = []
-  const refs = await references()
+  const refs = await references( candidateSkus( order.Lines ) )
   const lines = await itemLines( order, type, refs, warnings )
   const shipTo = order.shipTo ?? null
   const ownAddress = person.Address ? {...person.Address.toJSON(), name: personName( person ) ?? customerDisplayName( person )} : null
@@ -306,14 +306,9 @@ function firstClassDate( lines )
 
 // Items (by SKU), payment methods, accounts and classes, looked up by
 // name. Anything missing is collected and reported at once by check().
-async function references()
+async function references( skus )
 {
-  const [items, methods, accounts, classes] = await Promise.all( [
-    qboQueryAll( 'Item', 'SELECT * FROM Item WHERE Active = true' ),
-    qboQuery( 'PaymentMethod', 'SELECT * FROM PaymentMethod MAXRESULTS 1000' ),
-    qboQuery( 'Account', 'SELECT * FROM Account WHERE Active = true MAXRESULTS 1000' ),
-    qboQuery( 'Class', 'SELECT * FROM Class WHERE Active = true MAXRESULTS 1000' ),
-  ] )
+  const [items, {methods, accounts, classes}] = await Promise.all( [itemsBySku( skus ), lists()] )
 
   const bySku = new Map( items.filter( i => i.Sku ).map( i => [i.Sku.trim().toLowerCase(), i] ) )
   const missing = new Set()
@@ -346,6 +341,54 @@ async function references()
         throw new Error( `Not found in QuickBooks: ${[...missing].join( ', ' )}` )
     },
   }
+}
+
+// Every SKU a line's item could have: the Product's, the channel's, a
+// class's (its Live Class SKU without the date) and its default upgrade.
+function candidateSkus( lines )
+{
+  const skus = lines.flatMap( l => {
+    const classSku = l.LiveClass?.sku?.split( '-' )[0]
+
+    return [l.Product?.sku, l.sku, classSku, DEFAULT_UPGRADES[classSku]]
+  } )
+
+  return [...new Set( skus.filter( Boolean ).map( s => s.trim() ) )]
+}
+
+// Only the items wanted, by SKU, 50 to a query: the whole list (~1,500
+// items, ~5 s a page) is too slow for a request.
+async function itemsBySku( skus )
+{
+  const chunks = []
+
+  for( let i = 0; i < skus.length; i += 50 )
+    chunks.push( skus.slice( i, i + 50 ) )
+
+  const pages = await Promise.all( chunks.map( chunk => qboQuery( 'Item', `SELECT * FROM Item WHERE Active = true AND Sku IN (${chunk.map( s => `'${quote( s )}'` ).join( ', ' )}) MAXRESULTS 1000` ) ) )
+
+  return pages.flat()
+}
+
+// Payment methods, accounts and classes - short lists that rarely
+// change, kept for an hour per server process.
+const LISTS_TTL = 60 * 60 * 1000
+let cachedLists = null
+
+async function lists()
+{
+  if( cachedLists?.environment === qboEnvironment() && cachedLists.fetchedAt > Date.now() - LISTS_TTL )
+    return cachedLists
+
+  const [methods, accounts, classes] = await Promise.all( [
+    qboQuery( 'PaymentMethod', 'SELECT * FROM PaymentMethod MAXRESULTS 1000' ),
+    qboQuery( 'Account', 'SELECT * FROM Account WHERE Active = true MAXRESULTS 1000' ),
+    qboQuery( 'Class', 'SELECT * FROM Class WHERE Active = true MAXRESULTS 1000' ),
+  ] )
+
+  cachedLists = {environment: qboEnvironment(), fetchedAt: Date.now(), methods, accounts, classes}
+
+  return cachedLists
 }
 
 function salesClass( channel, washington, refs, warnings )

@@ -140,6 +140,7 @@ export default function AcceptDialog( {order, open, onClose} )
   {
     startTransition( async () => {
       const result = await acceptChannelOrder( order.id, {customerId: customer.id, promisedDate, quantities, quickbooks: quickbooks && !!preview.qbo?.connected} )
+        .catch( error => ({error: `${error.message} - reload to see whether it was accepted`}) )
 
       announceNavCountsChanged()
 

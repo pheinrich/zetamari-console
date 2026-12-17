@@ -62,7 +62,8 @@ export default function ChannelOrderActions( {order} )
   function startQboDoc()
   {
     startTransition( async () => {
-      const result = await createChannelOrderQboDoc( order.id )
+      // A request that dies (a timeout) throws rather than returning an error
+      const result = await createChannelOrderQboDoc( order.id ).catch( error => ({error: `${error.message} - check QuickBooks before trying again`}) )
 
       announceQbo( result.error ? {error: result.error} : result )
 
