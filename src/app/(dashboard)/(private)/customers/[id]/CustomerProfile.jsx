@@ -25,12 +25,16 @@ function Stat( {icon, value, label} )
   )
 }
 
+// One labelled field, left out altogether when it has no value
 function Detail( {label, children} )
 {
+  if( !children )
+    return null
+
   return (
     <div className='flex flex-wrap gap-x-1.5'>
       <Typography className='font-medium' color='text.primary'>{label}:</Typography>
-      <Typography component='div' className='min-is-0 [overflow-wrap:anywhere]'>{children || '—'}</Typography>
+      <Typography component='div' className='min-is-0 [overflow-wrap:anywhere]'>{children}</Typography>
     </div>
   )
 }
@@ -76,16 +80,14 @@ export default function CustomerProfile( {customer, orderCount, classCount} )
             </Detail>
             <Detail label='Address'>{address.length > 0 && address.map( (line, i) => <div key={i}>{line}</div> )}</Detail>
             <Detail label='Email Marketing'>
-              <Chip
-                label={emailMarketingLabel( customer.acceptsEmailMarketing )}
-                color={
-                  true === customer.acceptsEmailMarketing ? 'success'
-                    : false === customer.acceptsEmailMarketing ? 'secondary'
-                    : 'default'
-                }
-                variant='tonal'
-                size='small'
-              />
+              {null != customer.acceptsEmailMarketing && (
+                <Chip
+                  label={emailMarketingLabel( customer.acceptsEmailMarketing )}
+                  color={customer.acceptsEmailMarketing ? 'success' : 'secondary'}
+                  variant='tonal'
+                  size='small'
+                />
+              )}
             </Detail>
             <Detail label='Class Discount'>{null != customer.discountPercent && `${customer.discountPercent}%`}</Detail>
             <Detail label='Created'>{customer.createdOn}</Detail>
