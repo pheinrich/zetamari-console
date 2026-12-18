@@ -27,7 +27,7 @@ import {
   getPaginationRowModel,
 } from '@tanstack/react-table'
 
-import CustomerTableFilters from './CustomerTableFilters'
+import CustomerTableFilters, { filterCustomers } from './CustomerTableFilters'
 import CustomerName from '@/components/CustomerName'
 import { customerFullName, personName } from '@/utils/customerName'
 import { deleteCustomer } from '@/db/actions/person'
@@ -41,7 +41,7 @@ const DEFAULT_VIEW = {
   sorting: [],
   pagination: {pageIndex: 0, pageSize: 10},
   globalFilter: '',
-  filters: {type: '', marketing: '', orders: '', classes: ''},
+  filters: {type: '', marketing: '', orders: 'some', classes: ''},
 }
 
 // The 'name' column is the one meaningfully free-text searched - rank
@@ -93,11 +93,9 @@ export default function CustomersListTable( {customerData} )
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const confirm = useConfirm()
-  const [data, setData] = useState( customerData )
-  const [filteredData, setFilteredData] = useState( customerData )
   const { view, updateView, onSortingChange, onPaginationChange } = useTableViewState( 'customers', DEFAULT_VIEW )
 
-  useEffect( () => { setData( customerData ) }, [customerData] )
+  const filteredData = useMemo( () => filterCustomers( customerData, view.filters ), [customerData, view.filters] )
 
   async function handleDelete( customer )
   {
@@ -221,8 +219,6 @@ export default function CustomersListTable( {customerData} )
     <Card>
       <CardHeader title='Filters' className='pbe-4' />
       <CustomerTableFilters
-        customerData={data}
-        setData={setFilteredData}
         filters={view.filters}
         onFiltersChange={filters => updateView( {filters} )}
       />
