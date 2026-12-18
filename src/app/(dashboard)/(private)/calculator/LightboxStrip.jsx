@@ -26,6 +26,7 @@ export default function LightboxStrip( {gallery, contours, selectedId, onSelect,
   }
 
   return (
+
     // Padding on every side (not just bottom) so a selected thumbnail's
     // outline - which sits 2px outside the thumbnail's own box - has room
     // to render before hitting this container's edge. overflowX: 'auto'

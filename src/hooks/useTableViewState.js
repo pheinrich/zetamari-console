@@ -1,6 +1,7 @@
 'use client'
 
 import { useSelector, useDispatch } from 'react-redux'
+
 import { setTableView } from '@/redux-store/slices/tableView'
 
 // Persists a list table's view state (sorting, pagination, filters) in
@@ -49,6 +50,7 @@ export function useTableViewState( key, defaults )
   {
     return updaterOrValue => {
       const next = typeof updaterOrValue === 'function' ? updaterOrValue( view[field] ) : updaterOrValue
+
       updateView( {[field]: next} )
     }
   }

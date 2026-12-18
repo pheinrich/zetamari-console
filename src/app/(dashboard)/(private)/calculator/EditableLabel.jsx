@@ -29,6 +29,7 @@ export default function EditableLabel( {value, onChange, placeholder = 'Untitled
     setEditing( false )
 
     const trimmed = draft.trim()
+
     if( trimmed !== (value ?? '') )
       onChange( trimmed )
   }

@@ -1,6 +1,7 @@
 'use server'
 
 import { notFound, unauthorized } from 'next/navigation'
+
 import Product from '@/db/models/Product'
 import CostFactor from '@/db/models/CostFactor'
 import ProductCostOverride from '@/db/models/ProductCostOverride'
@@ -127,6 +128,7 @@ function sumEffectiveCost( productJson, settingsJson, factors, overrideByFactorI
   const superseded = computeSupersededFactors( productJson )
 
   let materialMachineCost = 0
+
   for( const factor of factors )
   {
     if( 'material' !== factor.category && 'machine' !== factor.category )
@@ -172,9 +174,11 @@ function sumEffectiveWeight( productJson, settingsJson, factors, overrideByFacto
   const superseded = computeSupersededFactors( productJson )
 
   let total = 0
+
   for( const factor of factors )
   {
     const weightField = MATERIAL_WEIGHT_FIELD[factor.key]
+
     if( !weightField )
       continue
 
@@ -207,12 +211,14 @@ function sumEffectiveWeight( productJson, settingsJson, factors, overrideByFacto
 export async function readProductWeight( productId )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
 
   const product = await loadProductForCosting( productId )
+
   if( !product )
     notFound()
 
@@ -261,12 +267,14 @@ export async function readProductWeight( productId )
 export async function readProductCosts( productId )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
 
   const product = await loadProductForCosting( productId )
+
   if( !product )
     notFound()
 
@@ -315,6 +323,7 @@ export async function readProductCosts( productId )
 
   const materialMachineRows = materialMachineFactors.map( factor => {
     const override = overrideByFactorId[factor.id]
+
     // `?? 0` alone doesn't catch NaN (only null/undefined) - guard
     // explicitly so a bad geometry formula can't leak NaN into the
     // effective quantity/cost figures below, which would otherwise
@@ -466,6 +475,7 @@ const SLOW_PRODUCT_MS = 100
 export async function readProductsCogsCosts()
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
@@ -485,6 +495,7 @@ export async function readProductsCogsCosts()
   const settingsJson = settings?.toJSON()
 
   const overridesByProductId = {}
+
   for( const override of overrides )
     (overridesByProductId[override.productId] ??= {})[override.costFactorId] = override
 
@@ -505,6 +516,8 @@ export async function readProductsCogsCosts()
   {
     const productStart = Date.now()
     const overrideByFactorId = overridesByProductId[product.id] || {}
+
+
     // One product with bad/incomplete geometry (a malformed svgData
     // field, an unrecognized shape key, etc.) shouldn't take the whole
     // list page down for every other product - log and fall back to
@@ -563,6 +576,7 @@ async function deleteIfEmpty( override )
 export async function setProductCostOverride( productId, costFactorId, quantity )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
@@ -572,6 +586,7 @@ export async function setProductCostOverride( productId, costFactorId, quantity 
     where: {productId, costFactorId},
     defaults: {quantityOverride: quantity},
   })
+
   await override.update( {quantityOverride: quantity} )
   await markProductsCostStale( [productId] )
 
@@ -581,12 +596,14 @@ export async function setProductCostOverride( productId, costFactorId, quantity 
 export async function revertProductCostOverride( productId, costFactorId )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
 
   const override = await ProductCostOverride.findOne( {where: {productId, costFactorId}} )
+
   if( !override )
     return {success: true}
 
@@ -600,6 +617,7 @@ export async function revertProductCostOverride( productId, costFactorId )
 export async function setProductCostFactorEnabled( productId, costFactorId, enabled )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
@@ -609,6 +627,7 @@ export async function setProductCostFactorEnabled( productId, costFactorId, enab
     where: {productId, costFactorId},
     defaults: {enabledOverride: enabled},
   })
+
   await override.update( {enabledOverride: enabled} )
   await markProductsCostStale( [productId] )
 
@@ -618,12 +637,14 @@ export async function setProductCostFactorEnabled( productId, costFactorId, enab
 export async function revertProductCostFactorEnabled( productId, costFactorId )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
 
   const override = await ProductCostOverride.findOne( {where: {productId, costFactorId}} )
+
   if( !override )
     return {success: true}
 
@@ -641,6 +662,7 @@ export async function revertProductCostFactorEnabled( productId, costFactorId )
 export async function setProductCostOwnerShare( productId, costFactorId, percent )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
@@ -650,6 +672,7 @@ export async function setProductCostOwnerShare( productId, costFactorId, percent
     where: {productId, costFactorId},
     defaults: {ownerShareOverride: percent},
   })
+
   await override.update( {ownerShareOverride: percent} )
   await markProductsCostStale( [productId] )
 
@@ -659,12 +682,14 @@ export async function setProductCostOwnerShare( productId, costFactorId, percent
 export async function revertProductCostOwnerShare( productId, costFactorId )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
 
   const override = await ProductCostOverride.findOne( {where: {productId, costFactorId}} )
+
   if( !override )
     return {success: true}
 

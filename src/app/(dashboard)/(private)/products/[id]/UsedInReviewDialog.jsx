@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useMemo, useState, useTransition } from 'react'
+
 import { useRouter } from 'next/navigation'
+
 import { toast } from 'react-toastify'
 
 import Alert from '@mui/material/Alert'
@@ -41,6 +43,7 @@ export default function UsedInReviewDialog( {open, setOpen, product} )
   const [choices, setChoices] = useState( null )
   const [checked, setChecked] = useState( new Set() )
   const [search, setSearch] = useState( '' )
+
   // `sortChecked` is the checked set as of the last sort, so ticking a box
   // while sorted by checkbox doesn't make rows jump out from under you.
   const [sort, setSort] = useState( {by: 'checked', dir: 'desc', sortChecked: new Set()} )
@@ -87,6 +90,7 @@ export default function UsedInReviewDialog( {open, setOpen, product} )
       if( sort.by === 'checked' )
       {
         const diff = Number( sort.sortChecked.has( a.id ) ) - Number( sort.sortChecked.has( b.id ) )
+
         if( diff )
           return sign * diff
 
@@ -110,6 +114,7 @@ export default function UsedInReviewDialog( {open, setOpen, product} )
   {
     setChecked( (prev) => {
       const next = new Set( prev )
+
       next.has( id ) ? next.delete( id ) : next.add( id )
 
       return next
@@ -217,6 +222,7 @@ export default function UsedInReviewDialog( {open, setOpen, product} )
               <TableBody>
                 {rows.map( (row) => {
                   const isChecked = checked.has( row.id )
+
                   // Already-listed rows stay uncheckable even if they'd now
                   // form a cycle, so a bad existing link can be removed.
                   const disabled = row.wouldCycle && !isChecked

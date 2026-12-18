@@ -1,4 +1,5 @@
 import Grid from '@mui/material/Grid2'
+
 import { readUsers } from '@/db/actions/person'
 import UsersListTable from './UsersListTable'
 

@@ -17,6 +17,7 @@ import { readProductCosts } from '@/db/actions/productCost'
 export default async function NewProductPage( {searchParams} )
 {
   const {from} = await searchParams
+
   const [contours, source, costs] = await Promise.all([
     readContours(),
     from ? readProduct( from, true ) : null,

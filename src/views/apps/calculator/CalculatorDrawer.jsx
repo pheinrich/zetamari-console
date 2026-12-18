@@ -20,7 +20,7 @@ import { valibotResolver } from '@hookform/resolvers/valibot'
 import { minLength, nonEmpty, object, pipe, string } from 'valibot'
 
 import { editItem, deleteItem } from '@/redux-store/slices/calculator'
-import CustomAvator from '@core/components/mui/Avatar'
+import CustomAvatar from '@core/components/mui/Avatar'
 import AppReactDatepicker from '@/libs/styles/AppReactDatepicker'
 import { chipColor } from './ItemCard'
 
@@ -170,13 +170,13 @@ const CalculatorDrawer = props => {
               <Typography variant='body2'>Assigned</Typography>
               <div className='flex gap-1'>
                 {item.assigned?.map( (avatar, index) => (
-                  <ToolTip title={avatar.name} key={index}>
+                  <Tooltip title={avatar.name} key={index}>
                     <CustomAvatar key={index} src={avatar.src} size={26} className='cursor-pointer' />
-                  </ToolTip>
+                  </Tooltip>
                 ))}
-                <CustomAvator size={26} className='cursor-pointer'>
+                <CustomAvatar size={26} className='cursor-pointer'>
                   <i className='ri-add-line text-base text-textSecondary' />
-                </CustomAvator>
+                </CustomAvatar>
               </div>
             </div>
             <div className='flex items-center gap-4'>

@@ -1,11 +1,14 @@
 'use server'
 
 import { notFound, unauthorized } from 'next/navigation'
+
 import { Sequelize } from 'sequelize'
+
 import BasicEvent from '@/db/models/BasicEvent'
 import Person from '@/db/models/Person'
 import Event from '@/db/models/Event'
 import LiveClass from '@/db/models/LiveClass'
+
 // Side-effect import - wires up BasicEvent.belongsToMany(Person, {as:
 // 'Participants'}) (see that model). Not referenced directly here, but
 // nothing else in this file's import graph loads it, and without it
@@ -87,6 +90,7 @@ export async function readBasicEvents( where )
     unauthorized()
 
   await sequelize.sync()
+
   const events = await BasicEvent.findAll( {
     where: where || undefined,
     include: [{model: Person, as: 'Participants'}, Event, LiveClass],

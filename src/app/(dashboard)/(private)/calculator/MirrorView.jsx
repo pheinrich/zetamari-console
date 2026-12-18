@@ -53,6 +53,7 @@ export default function MirrorView( {mirror, settings, onSettingsChange, imageRe
   // zoom the preview would also scroll the whole page underneath it.
   useEffect( () => {
     const el = containerRef.current
+
     if( !el || !onSettingsChange )
       return undefined
 
@@ -69,7 +70,9 @@ export default function MirrorView( {mirror, settings, onSettingsChange, imageRe
     }
 
     el.addEventListener( 'wheel', handleWheel, {passive: false} )
+
     return () => el.removeEventListener( 'wheel', handleWheel )
+
     // `mirror` is included even though the handler doesn't read it -
     // containerRef.current is null while the "Loading..." branch below
     // is rendered (no element for the ref to attach to yet), so the

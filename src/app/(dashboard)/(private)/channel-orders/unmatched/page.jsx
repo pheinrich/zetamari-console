@@ -38,6 +38,7 @@ export default async function UnmatchedLinesPage( {searchParams} )
         )}
       />
       {lines.length ? (
+
         // Fixed layout so the table fits the card: long SKUs, descriptions
         // and names wrap rather than pushing the Product column off-screen
         <table className={tableStyles.table} style={{tableLayout: 'fixed', whiteSpace: 'normal', overflowWrap: 'anywhere'}}>

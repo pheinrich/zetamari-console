@@ -1,4 +1,5 @@
 import Grid from '@mui/material/Grid2'
+
 import { readLiveClasses } from '@/db/actions/liveClass'
 import LiveClassesListTable from './LiveClassesListTable'
 

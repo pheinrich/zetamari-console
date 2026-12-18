@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
@@ -80,6 +81,7 @@ export default function BomEditor( {productId, bomLines, productOptions} )
     setError( null )
     startTransition( async () => {
       const result = await addBomLine( productId, material.id, Number( quantity ) )
+
       if( result?.error )
         setError( result.error )
       else

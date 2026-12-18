@@ -1,7 +1,9 @@
 'use client'
 
 import { useTransition } from 'react'
+
 import { useRouter } from 'next/navigation'
+
 import { toast } from 'react-toastify'
 
 import Checkbox from '@mui/material/Checkbox'
@@ -49,6 +51,7 @@ export default function ProductCostEditor( {productId, costs} )
   function handleCommit( costFactorId, value )
   {
     const quantity = Number( value )
+
     if( !Number.isFinite( quantity ) || quantity < 0 )
       return
 
@@ -74,6 +77,7 @@ export default function ProductCostEditor( {productId, costs} )
   function handleCommitOwnerShare( costFactorId, value )
   {
     const percent = Number( value )
+
     if( !Number.isFinite( percent ) || percent < 0 || percent > 100 )
       return
 
@@ -110,9 +114,11 @@ export default function ProductCostEditor( {productId, costs} )
   }
 
   const byCategory = {}
+
   for( const row of costs.rows )
   {
     const category = row.factor.category || 'other'
+
     ;(byCategory[category] ??= []).push( row )
   }
 
@@ -173,6 +179,7 @@ export default function ProductCostEditor( {productId, costs} )
                         <div className='flex flex-col gap-1'>
                           <div className='flex items-center gap-2'>
                             <TextField
+
                               // Uncontrolled (defaultValue, not value) so
                               // typing doesn't fight the user on every
                               // keystroke - but that means React only ever

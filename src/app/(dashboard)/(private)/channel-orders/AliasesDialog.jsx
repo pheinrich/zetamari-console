@@ -119,7 +119,7 @@ export default function AliasesDialog( {open, onClose} )
       <DialogTitle>SKU Aliases</DialogTitle>
       <DialogContent className='flex flex-col gap-4'>
         <Typography color='text.secondary'>
-          Other SKUs that channel orders use for our products. Changes apply to new orders and to unmatched lines on orders that weren't dismissed.
+          Other SKUs that channel orders use for our products. Changes apply to new orders and to unmatched lines on orders that weren&apos;t dismissed.
         </Typography>
         {failed && <Typography color='error'>Couldn&apos;t load the aliases. Close this and try again.</Typography>}
         {!failed && !aliases && <Typography color='text.secondary'>Loading...</Typography>}

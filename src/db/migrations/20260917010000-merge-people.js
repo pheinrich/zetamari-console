@@ -187,6 +187,7 @@ module.exports = {
     await queryInterface.sequelize.query(
       `UPDATE CustomerSources SET customerId = customerId + ${PERSON_CUSTOMER_ID_OFFSET} WHERE customerId IS NOT NULL`
     )
+
     // Orders.userId needed no value rewrite - Users -> People was an
     // identity id mapping.
 

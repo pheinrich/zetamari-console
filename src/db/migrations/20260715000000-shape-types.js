@@ -107,6 +107,7 @@ module.exports =
           'SELECT `id` FROM `ShapeTypes` WHERE `name` = ?',
           { replacements: [familyName], type: Sequelize.QueryTypes.SELECT }
         )
+
         familyIdByName.set( familyName, inserted.id )
       }
 

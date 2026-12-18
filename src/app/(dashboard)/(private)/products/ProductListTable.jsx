@@ -1,8 +1,10 @@
 'use client'
 
 import { useEffect, useMemo, useState, useTransition } from 'react'
+
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+
 import { toast } from 'react-toastify'
 
 import Card from '@mui/material/Card'
@@ -56,7 +58,9 @@ const fuzzyFilter = (row, columnId, value, addMeta) => {
     : row.getValue( columnId )
 
   const itemRank = rankItem( target, value )
+
   addMeta( {itemRank} )
+
   return itemRank.passed
 }
 
@@ -66,6 +70,7 @@ const DebouncedInput = ({ value: initialValue, onChange, debounce = 500, ...prop
   useEffect( () => { setValue( initialValue ) }, [initialValue] )
   useEffect( () => {
     const timeout = setTimeout( () => onChange( value ), debounce )
+
     return () => clearTimeout( timeout )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value] )
@@ -233,6 +238,7 @@ export default function ProductListTable( {productData, supplierData=[]} )
                   text: 'View',
                   icon: 'ri-eye-line',
                   href: `/products/${row.original.id}`,
+
                   // OptionMenu (@core/components/option-menu) forces the
                   // MenuItem itself to className='p-0' whenever `href` is
                   // set (it overwrites menuItemProps.className, so a

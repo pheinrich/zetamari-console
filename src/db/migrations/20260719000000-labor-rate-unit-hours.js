@@ -35,6 +35,7 @@ module.exports = {
     await queryInterface.addColumn( 'CostFactors', 'rateUnit', { type: Sequelize.DataTypes.STRING, allowNull: true } )
 
     const ids = await laborFactorIds( queryInterface, Sequelize )
+
     if( !ids.length )
       return
 
@@ -45,6 +46,7 @@ module.exports = {
   async down( queryInterface, Sequelize )
   {
     const ids = await laborFactorIds( queryInterface, Sequelize )
+
     if( ids.length )
       await queryInterface.sequelize.query( 'UPDATE `ProfileRates` SET `rate` = `rate` / 60 WHERE `costFactorId` IN (?)', { replacements: [ids] } )
 

@@ -1,4 +1,5 @@
 import { DataTypes } from 'sequelize'
+
 import sequelize from '@/db/sequelize.js'
 import Location from '@/db/models/Location'
 

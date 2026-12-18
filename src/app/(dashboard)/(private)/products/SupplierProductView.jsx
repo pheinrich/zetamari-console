@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
@@ -81,6 +82,7 @@ export default function SupplierProductView( {product, suppliers, supplierOption
   const preferredLinkId = rows.find( (s) => s.SupplierProduct.preferred )?.SupplierProduct.id ?? null
 
   const pinnedCount = {}
+
   for( const line of usedInLines )
     if( line.supplierId )
       pinnedCount[line.supplierId] = (pinnedCount[line.supplierId] ?? 0) + 1
@@ -90,6 +92,7 @@ export default function SupplierProductView( {product, suppliers, supplierOption
     setError( null )
     startTransition( async () => {
       const result = await updateSupplierProductPrice( linkId, updates )
+
       if( result?.error )
         setError( result.error )
 
@@ -111,6 +114,7 @@ export default function SupplierProductView( {product, suppliers, supplierOption
     setError( null )
     startTransition( async () => {
       const result = await setPreferredSupplierProduct( product.id, link.preferred ? null : link.id )
+
       if( result?.error )
         setError( result.error )
 
@@ -126,6 +130,7 @@ export default function SupplierProductView( {product, suppliers, supplierOption
     setError( null )
     startTransition( async () => {
       const result = await setSupplierProductPrice( newSupplier.id, product.id, partNumber.trim(), numberOrNull( cost ), url.trim() || null )
+
       if( result?.error )
         setError( result.error )
       else

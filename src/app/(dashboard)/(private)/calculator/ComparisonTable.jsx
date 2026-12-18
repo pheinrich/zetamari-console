@@ -69,6 +69,7 @@ function ComparisonSection( {title, rows, compute, format, defaultExpanded, sele
               <TableCell sx={cellSx}>Name</TableCell>
               {columnLabels.map( (label, col) => {
                 const active = sortState?.section === title && sortState?.col === col
+
                 return (
                   <TableCell key={label} align='right' sortDirection={active ? sortState.dir : false} sx={cellSx}>
                     <TableSortLabel

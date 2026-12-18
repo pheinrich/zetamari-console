@@ -1,7 +1,9 @@
 'use server'
 
 import { notFound, unauthorized } from 'next/navigation'
+
 import { Sequelize } from 'sequelize'
+
 import Address from '@/db/models/Address'
 import BillOfMaterial from '@/db/models/BillOfMaterial'
 import Product from '@/db/models/Product'
@@ -31,6 +33,7 @@ async function markProductsUsingMaterialStale( materialProductId )
 export async function createSupplier( data )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
@@ -62,6 +65,7 @@ export async function createSupplier( data )
     if( error instanceof Sequelize.ValidationError )
     {
       const message = error.errors.map( (e) => e.message ).join( '; ' )
+
       return {error: `Validation failed: ${message}`}
     }
 
@@ -72,6 +76,7 @@ export async function createSupplier( data )
 export async function readSupplier( id, eager )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
@@ -94,12 +99,14 @@ export async function readSupplier( id, eager )
   }
 
   const supplier = await Supplier.findByPk( id, {include: [Address]} )
+
   return supplier?.toJSON()
 }
 
 export async function readSuppliers()
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
@@ -112,7 +119,9 @@ export async function readSuppliers()
     attributes: ['supplierId', [Sequelize.fn( 'COUNT', Sequelize.col( 'id' ) ), 'count']],
     group: ['supplierId'],
   })
+
   const countBySupplierId = {}
+
   for( const c of counts )
     countBySupplierId[c.supplierId] = Number( c.get( 'count' ) )
 
@@ -124,11 +133,13 @@ export async function readSuppliers()
 export async function updateSupplier( data )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
   const supplier = await Supplier.findByPk( data.id )
+
   if( !supplier )
     notFound()
 
@@ -143,17 +154,20 @@ export async function updateSupplier( data )
 
     await saveOwnedAddress( supplier, data.address, transaction )
   } )
+
   return supplier.toJSON()
 }
 
 export async function deleteSupplier( id )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
   const supplier = await Supplier.findByPk( id )
+
   if( !supplier )
     notFound()
 
@@ -177,6 +191,7 @@ export async function deleteSupplier( id )
 export async function setSupplierProductPrice( supplierId, productId, partNumber, cost, url )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
@@ -205,11 +220,13 @@ export async function setSupplierProductPrice( supplierId, productId, partNumber
 export async function updateSupplierProductPrice( id, updates )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
   const link = await SupplierProduct.findByPk( id )
+
   if( !link )
     notFound()
 
@@ -222,11 +239,13 @@ export async function updateSupplierProductPrice( id, updates )
 export async function removeSupplierProductPrice( id )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
   const link = await SupplierProduct.findByPk( id )
+
   if( !link )
     notFound()
 
@@ -252,6 +271,7 @@ export async function removeSupplierProductPrice( id )
 export async function setPreferredSupplierProduct( productId, id )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
@@ -260,6 +280,7 @@ export async function setPreferredSupplierProduct( productId, id )
   if( id )
   {
     const link = await SupplierProduct.findByPk( id )
+
     if( !link || link.productId !== Number( productId ) )
       return {error: 'That supplier is not listed for this product.'}
 

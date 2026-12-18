@@ -1,7 +1,9 @@
 'use server'
 
 import { notFound, unauthorized } from 'next/navigation'
+
 import { Sequelize } from 'sequelize'
+
 import Permission from '@/db/models/Permission'
 import Role from '@/db/models/Role'
 import sequelize from '@/db/sequelize'

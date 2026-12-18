@@ -1,4 +1,5 @@
 import Grid from '@mui/material/Grid2'
+
 import { readProducts } from '@/db/actions/product'
 import { readSuppliers } from '@/db/actions/supplier'
 import { readProductsCogsCosts } from '@/db/actions/productCost'

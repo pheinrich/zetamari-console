@@ -33,6 +33,7 @@ export default function SnapshotDialog( {imageRef} )
       canvas.getContext( '2d' ).drawImage( e.target, 1, 1, canvas.width - 2, canvas.height - 2 )
 
       let anchor = document.createElement( 'a' )
+
       anchor.download = 'mirror-calculator.png'
 
       canvas.toBlob( (blob) => {

@@ -1,9 +1,13 @@
 'use client'
 
+import { useEffect, useState } from 'react'
+
 import { useRouter } from 'next/navigation'
+
+import NextLink from 'next/link'
+
 import { z } from 'zod'
 
-import { useEffect, useState } from 'react'
 
 import Grid from '@mui/material/Grid2'
 import Card from '@mui/material/Card'
@@ -18,7 +22,7 @@ import MenuItem from '@mui/material/MenuItem'
 import Select from '@mui/material/Select'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import NextLink from 'next/link'
+
 
 import { useFormSubmit } from '@/utils/formSubmitHook'
 import { createContour, updateContour } from '@/db/actions/contour'
@@ -30,10 +34,12 @@ const schema = z.object({
   id: z.preprocess( (val) => (val === '' || val == null ? undefined : val), z.coerce.number().optional() ),
   name: z.string().min( 1 ),
   svgData: optionalString,
+
   // Set (and required) for a parametric ("no path data") contour - picked
   // from the Select below, which only lists shape families buildFromType()
   // (@/libs/mirror) actually knows how to draw.
   shapeTypeId: z.preprocess( (val) => (val === '' || val == null ? undefined : val), z.coerce.number().int().optional() ),
+
   // Set (and required) for a custom (svgData) contour - free-typed into
   // the Autocomplete below; the server resolves it to an existing or
   // brand-new ShapeType by name (see resolveShapeTypeId in
@@ -56,6 +62,7 @@ export default function ContourForm( {initialData={}, shapeTypes=[]} )
   const isEdit = Boolean( initialData?.id )
   const [hasSvgData, setHasSvgData] = useState( Boolean( initialData?.svgData ) )
   const [shapeName, setShapeName] = useState( initialData?.shape?.name || '' )
+
   const { handleSubmit, loading, errors, success } = useFormSubmit({
     schema,
     onSubmit: isEdit ? updateContour : createContour

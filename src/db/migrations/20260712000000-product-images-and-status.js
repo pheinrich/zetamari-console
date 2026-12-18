@@ -41,6 +41,7 @@ module.exports =
         id: { type: Sequelize.DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
         productId: { type: Sequelize.DataTypes.INTEGER, allowNull: false, references: { model: 'Products', key: 'id' }, onDelete: 'CASCADE' },
         imageId: { type: Sequelize.DataTypes.INTEGER, allowNull: false, references: { model: 'Images', key: 'id' }, onDelete: 'RESTRICT' },
+
         // Lowest sortOrder is the product's primary/thumbnail image.
         sortOrder: { type: Sequelize.DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
       },
@@ -56,6 +57,7 @@ module.exports =
     await queryInterface.dropTable( 'ProductImages' )
     await queryInterface.dropTable( 'Images' )
     await queryInterface.removeColumn( 'Products', 'status' )
+
     // Postgres would also need to drop the enum type here; MySQL's ENUM is
     // inline on the column so removeColumn is sufficient.
   }

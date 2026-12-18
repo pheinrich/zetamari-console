@@ -1,4 +1,5 @@
 import Grid from '@mui/material/Grid2'
+
 import { readPermissions } from '@/db/actions/permission'
 import PermissionsListTable from './PermissionsListTable'
 

@@ -46,6 +46,7 @@ module.exports = {
     )
 
     const profileId = await findCogsProfileId( queryInterface, Sequelize )
+
     const factors = await queryInterface.sequelize.query(
       'SELECT `id` FROM `CostFactors`',
       { type: Sequelize.QueryTypes.SELECT }

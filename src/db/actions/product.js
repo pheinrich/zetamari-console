@@ -1,11 +1,12 @@
 'use server'
 
 import { notFound, unauthorized } from 'next/navigation'
+
 import { Sequelize } from 'sequelize'
+
 import BeadInfo from '@/db/models/BeadInfo'
 import BillOfMaterial from '@/db/models/BillOfMaterial'
 import BirdhouseBaseInfo from '@/db/models/BirdhouseBaseInfo'
-import Contour from '@/db/models/Contour'
 import PictureFrameInfo from '@/db/models/PictureFrameInfo'
 import Image from '@/db/models/Image'
 import MillefioriInfo from '@/db/models/MillefioriInfo'
@@ -15,6 +16,7 @@ import ProductCostOverride from '@/db/models/ProductCostOverride'
 import ProductImage from '@/db/models/ProductImage'
 import WoodenBaseInfo from '@/db/models/WoodenBaseInfo'
 import Supplier from '@/db/models/Supplier'
+
 // Imported for its side effect: this is where Product<->Supplier
 // (belongsToMany, as 'suppliers'/'products') gets registered. Without it,
 // readProduct()'s eager include below throws "Supplier is not associated
@@ -29,6 +31,7 @@ import { INFO_KEY, infoSchemas } from '@/libs/productInfo'
 export async function createProduct( data )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
@@ -98,6 +101,7 @@ export async function createProduct( data )
     if( error instanceof Sequelize.ValidationError )
     {
       const message = error.errors.map( (e) => e.message ).join( '; ' )
+
       return {error: `Validation failed: ${message}`}
     }
 
@@ -111,6 +115,7 @@ export async function createProduct( data )
 export async function readProduct( id, eager )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
@@ -185,10 +190,12 @@ export async function readProduct( id, eager )
 export async function readProducts()
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
+
   const products = await Product.findAll({
     // Just enough to filter/label by in the list view (ProductTableFilters'
     // Supplier select) - the full through-table cost/partNumber/url detail
@@ -220,7 +227,9 @@ export async function readProducts()
 
   return products.map( product => {
     const plain = product.toJSON()
+
     plain.primaryImage = primaryImageByProductId[product.id] ?? null
+
     return plain
   })
 }
@@ -235,10 +244,12 @@ export async function readProducts()
 export async function readWoodenBaseProducts()
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
+
   const products = await Product.findAll({
     where: {type: 'wooden base'},
     include: [
@@ -263,15 +274,18 @@ export async function readWoodenBaseProducts()
 export async function toggleProductSellable( id, sellable )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
   const product = await Product.findByPk( id )
+
   if( !product )
     notFound()
 
   await product.update( {sellable} )
+
   return product.toJSON()
 }
 
@@ -282,27 +296,32 @@ export async function toggleProductSellable( id, sellable )
 export async function toggleProductStatus( id, visible )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
   const product = await Product.findByPk( id )
+
   if( !product )
     notFound()
 
   await product.update( {status: visible ? 'visible' : 'hidden'} )
+
   return product.toJSON()
 }
 
 export async function updateProduct( data )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
 
   const product = await Product.findByPk( data.id )
+
   if( !product )
     notFound()
 
@@ -345,6 +364,7 @@ export async function updateProduct( data )
     if( error instanceof Sequelize.ValidationError )
     {
       const message = error.errors.map( (e) => e.message ).join( '; ' )
+
       return {error: `Validation failed: ${message}`}
     }
 
@@ -361,20 +381,24 @@ export async function updateProduct( data )
 export async function updateProductInfo( id, info )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
 
   const product = await Product.findByPk( id )
+
   if( !product )
     notFound()
 
   const key = INFO_KEY[product.type]
+
   if( !key )
     return {error: 'This product type has no type-specific details'}
 
   const parse = infoSchemas[key].safeParse( info )
+
   if( !parse.success )
     return {error: 'Some details are missing or invalid', fieldErrors: parse.error.flatten().fieldErrors}
 
@@ -409,12 +433,14 @@ export async function updateProductInfo( id, info )
 export async function updateProductSummary( {id, name, sku, type, status, sellable, description} )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
 
   const product = await Product.findByPk( id )
+
   if( !product )
     notFound()
 
@@ -452,12 +478,14 @@ export async function updateProductSummary( {id, name, sku, type, status, sellab
 export async function deleteProduct( id )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
 
   const product = await Product.findByPk( id )
+
   if( !product )
     notFound()
 
@@ -472,6 +500,7 @@ export async function deleteProduct( id )
 export async function addBomLine( parentProductId, materialProductId, quantity )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
@@ -505,11 +534,13 @@ export async function addBomLine( parentProductId, materialProductId, quantity )
 export async function updateBomLine( id, quantity )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
   const line = await BillOfMaterial.findByPk( id )
+
   if( !line )
     notFound()
 
@@ -529,11 +560,13 @@ export async function updateBomLine( id, quantity )
 export async function setBomLineSupplier( id, supplierId )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
   const line = await BillOfMaterial.findByPk( id )
+
   if( !line )
     notFound()
 
@@ -549,6 +582,7 @@ export async function setBomLineSupplier( id, supplierId )
 function bomDescendants( productId, edges )
 {
   const materialsByParent = {}
+
   for( const {parentProductId, materialProductId} of edges )
     (materialsByParent[parentProductId] ??= []).push( materialProductId )
 
@@ -579,6 +613,7 @@ export async function readBomMaterialChoices( productId )
   await sequelize.sync()
 
   const id = Number( productId )
+
   const [products, edges] = await Promise.all([
     Product.findAll( {attributes: ['id', 'name', 'sku', 'type', 'units', 'status'], order: [['name', 'ASC']], raw: true} ),
     BillOfMaterial.findAll( {attributes: ['parentProductId', 'materialProductId'], raw: true} ),
@@ -599,12 +634,14 @@ export async function readBomMaterialChoices( productId )
 export async function readUsedInChoices( productId )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
 
   const id = Number( productId )
+
   const [products, edges] = await Promise.all([
     Product.findAll( {attributes: ['id', 'name', 'sku'], order: [['name', 'ASC']], raw: true} ),
     BillOfMaterial.findAll( {attributes: ['parentProductId', 'materialProductId'], raw: true} ),
@@ -629,6 +666,7 @@ export async function readUsedInChoices( productId )
 export async function updateProductUsedIn( productId, addParentIds, removeParentIds )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
@@ -675,11 +713,13 @@ export async function updateProductUsedIn( productId, addParentIds, removeParent
 export async function removeBomLine( id )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
   const line = await BillOfMaterial.findByPk( id )
+
   if( !line )
     notFound()
 
@@ -697,6 +737,7 @@ export async function removeBomLine( id )
 export async function addProductImage( productId, url, altText )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
@@ -715,6 +756,7 @@ export async function addProductImage( productId, url, altText )
       })
 
       const maxSortOrder = await ProductImage.max( 'sortOrder', {where: {productId}, transaction: t} )
+
       const link = await ProductImage.create({
         productId,
         imageId: image.id,
@@ -738,11 +780,13 @@ export async function addProductImage( productId, url, altText )
 export async function removeProductImage( id )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
   const link = await ProductImage.findByPk( id )
+
   if( !link )
     notFound()
 
@@ -752,15 +796,18 @@ export async function removeProductImage( id )
 export async function reorderProductImage( id, sortOrder )
 {
   const session = await auth()
+
   if( !session )
     unauthorized()
 
   await sequelize.sync()
   const link = await ProductImage.findByPk( id )
+
   if( !link )
     notFound()
 
   await link.update( {sortOrder} )
+
   return link.toJSON()
 }
 

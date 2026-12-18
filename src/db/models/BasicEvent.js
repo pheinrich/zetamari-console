@@ -1,4 +1,5 @@
 import { DataTypes } from 'sequelize'
+
 import sequelize from '@/db/sequelize.js'
 import Event from '@/db/models/Event'
 import LiveClass from '@/db/models/LiveClass'

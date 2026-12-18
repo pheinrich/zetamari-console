@@ -56,6 +56,7 @@ const NUMERIC_FIELDS = [
 export async function readSettings()
 {
   const session = await auth()
+
   if( !session )
     throw new Error( 'Unauthorized', {cause: 401} )
 
@@ -82,6 +83,7 @@ const BLANK_FALLBACK = {
 export async function updateSettings( data )
 {
   const session = await auth()
+
   if( !session )
     throw new Error( 'Unauthorized', {cause: 401} )
 
@@ -100,6 +102,7 @@ export async function updateSettings( data )
     if( field in data )
     {
       const blank = null == data[field] || '' === data[field]
+
       update[field] = blank ? (field in BLANK_FALLBACK ? BLANK_FALLBACK[field] : null) : Number( data[field] )
     }
 
@@ -153,11 +156,13 @@ export async function updateSettings( data )
 export async function readCostFactors()
 {
   const session = await auth()
+
   if( !session )
     throw new Error( 'Unauthorized', {cause: 401} )
 
   await sequelize.sync()
   const factors = await CostFactor.findAll( {order: [['id', 'ASC']]} )
+
   return factors.map( f => f.toJSON() )
 }
 
@@ -191,6 +196,7 @@ const COMPUTED_RATE_KEYS = new Set( ['machineWear', 'utilities', 'woodenBase'] )
 export async function updateCostFactorRates( rates )
 {
   const session = await auth()
+
   if( !session )
     throw new Error( 'Unauthorized', {cause: 401} )
 
@@ -206,6 +212,7 @@ export async function updateCostFactorRates( rates )
       continue
 
     const update = {rate: rate || 0}
+
     if( null != defaultOwnerSharePercent )
       update.defaultOwnerSharePercent = defaultOwnerSharePercent
 

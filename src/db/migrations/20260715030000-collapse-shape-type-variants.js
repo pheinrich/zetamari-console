@@ -56,6 +56,7 @@ module.exports =
         'SELECT `id`, `name` FROM `ShapeTypes` WHERE `name` IN (?)',
         { replacements: [group.variants], type: Sequelize.QueryTypes.SELECT }
       )
+
       if( 0 === rows.length )
         continue
 
@@ -93,6 +94,7 @@ module.exports =
         'SELECT `id` FROM `ShapeTypes` WHERE `name` = ?',
         { replacements: [group.name], type: Sequelize.QueryTypes.SELECT }
       )
+
       if( !collapsed )
         continue
 
@@ -124,10 +126,12 @@ module.exports =
               'INSERT INTO `ShapeTypes` (`name`) VALUES (?)',
               { replacements: [familyName] }
             )
+
             const [inserted] = await queryInterface.sequelize.query(
               'SELECT `id` FROM `ShapeTypes` WHERE `name` = ?',
               { replacements: [familyName], type: Sequelize.QueryTypes.SELECT }
             )
+
             idByFamily.set( familyName, inserted.id )
           }
         }

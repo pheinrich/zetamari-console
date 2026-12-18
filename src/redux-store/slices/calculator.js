@@ -12,6 +12,7 @@ export const calculatorSlice = createSlice({
   reducers: {
     addLightbox: (state, action) => {
       const maxId = Math.max( 0, ...state.lightboxes.map( lightbox => lightbox.id ) )
+
       const newLightbox = {
         id: maxId + 1,
         title: action.payload,
@@ -47,24 +48,29 @@ export const calculatorSlice = createSlice({
       state.lightboxes = state.lightboxes.map( lightbox => {
         if( lightbox.id === id ) {
           const itList = JSON.parse( itemsList )
+
           return {...lightbox, itemIds: itList.map( item => item.id )}
         }
+
         return lightbox
       })
     },
     addItem: (state, action) => {
       const {lightboxId, title} = action.payload
       const maxId = Math.max( 0, ...state.items.map( item => item.id ) )
+
       const newItem = {
         id: maxId + 1,
         title
       }
 
       const lightbox = state.lightboxes.find( lightbox => lightbox.id === lightboxId )
+
       if( lightbox )
         lightbox.itemIds.push( newItem.id )
 
       state.items.push( newItem )
+
       return state
     },
     editItem: (state, action) => {

@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 
 import bcrypt from 'bcryptjs'
 import { Op } from 'sequelize'
+
 import Person from '@/db/models/Person.js'
 
 export async function POST(req) {

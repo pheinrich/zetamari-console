@@ -1,7 +1,9 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+
 import { useRouter } from 'next/navigation'
+
 import { toast } from 'react-toastify'
 
 import Card from '@mui/material/Card'
@@ -68,6 +70,7 @@ export default function ProductHero( {product} )
               text: 'Duplicate',
               icon: 'ri-file-copy-line',
               href: `/products/new?from=${product.id}`,
+
               // OptionMenu forces the MenuItem to p-0 when `href` is set, so
               // the spacing lives on the Link wrapper (see ProductListTable).
               linkProps: { className: 'flex items-center is-full gap-2 plb-2 pli-4' },

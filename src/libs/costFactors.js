@@ -67,6 +67,7 @@ export const MATERIAL_WEIGHT_FIELD = {
 function buildGeometry( product )
 {
   const si = product?.woodenBaseInfo
+
   if( !si )
     return null
 
@@ -85,6 +86,7 @@ function buildGeometry( product )
   catch( err )
   {
     console.error( `buildGeometry: product ${product?.id} (woodenBaseInfo ${si.id}) - ${err.message}` )
+
     return null
   }
 }
@@ -105,11 +107,13 @@ const MINUTES_PER_UNIT = {min: 1, hr: 60}
 export function convertToRateUnit( quantity, factor )
 {
   const rateUnit = factor.rateUnit || factor.unit
+
   if( rateUnit === factor.unit )
     return quantity
 
   const fromMinutes = MINUTES_PER_UNIT[factor.unit]
   const toMinutes = MINUTES_PER_UNIT[rateUnit]
+
   if( !fromMinutes || !toMinutes )
     return quantity
 
@@ -136,6 +140,7 @@ export function resolveSupplierCost( material, supplierId )
     return priced.find( s => s.id === supplierId )?.cost ?? 0
 
   const preferred = priced.find( s => s.preferred )
+
   if( preferred )
     return preferred.cost
 
@@ -154,6 +159,7 @@ export function computeSupersededFactors( product )
   for( const line of product?.bomLines ?? [] )
   {
     const factorKey = TYPE_TO_FACTOR[line.material?.type]
+
     if( factorKey )
       superseded.add( factorKey )
   }
@@ -243,6 +249,7 @@ export function computeDefaultQuantities( product, settings )
   // snapshot submits these as explicit quantityOverride values, which
   // zod's z.coerce.number() rejects for NaN.
   let cutDistance = 2 * (mirror?.outside?.dims?.perimeter ?? 0)
+
   cutDistance += 2 * (mirror?.inside?.dims?.perimeter ?? 0)
   cutDistance += (mirror?.rabbet?.dims?.perimeter ?? 0)
 

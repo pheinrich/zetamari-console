@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+
 import NextLink from 'next/link'
+
 import { useDispatch, useSelector } from 'react-redux'
 
 import Box from '@mui/material/Box'
@@ -114,6 +116,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
     height: startState.current.height,
     border: startState.current.border,
   }) )
+
   const [label, setLabel] = useState( startState.current.label ?? '' )
   const [settings, setSettings] = useState( startState.current.settings ?? DEFAULT_SETTINGS )
   const [pinned, setPinned] = useState( startState.pinned ?? false )
@@ -328,12 +331,15 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
 
       const from = prev.findIndex( e => e.id === fromId )
       const to = prev.findIndex( e => e.id === toId )
+
       if( -1 === from || -1 === to )
         return prev
 
       const next = [...prev]
       const [moved] = next.splice( from, 1 )
+
       next.splice( to, 0, moved )
+
       return next
     })
   }
@@ -347,6 +353,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
   {
     setGallery( prev => {
       const byId = new Map( prev.map( e => [e.id, e] ) )
+
       return orderedIds.map( id => byId.get( id ) ).filter( Boolean )
     })
   }
@@ -356,6 +363,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
   function handleSelectFromTable( id )
   {
     const entry = gallery.find( e => e.id === id )
+
     if( entry )
       loadEntry( entry )
   }
@@ -397,6 +405,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
     if( !shapeType )
     {
       handleNew()
+
       return
     }
 
@@ -432,6 +441,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
   function handleAddToLightbox()
   {
     const id = `g-${nextGalleryIdRef.current}`
+
     nextGalleryIdRef.current += 1
 
     const entry = {
@@ -470,6 +480,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
 
     setSubstrateInfoState( next )
     setLabel( label )
+
     if( selectedId )
     {
       updateSelectedEntry( {
@@ -495,6 +506,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
     if( !nextPinned && selectedId )
     {
       const entry = gallery.find( e => e.id === selectedId )
+
       if( entry?.settings && !settingsEqual( entry.settings, settings ) )
         setSettings( entry.settings )
     }
@@ -567,6 +579,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
       url.searchParams.set( 'current', encodeEntry( current ) )
 
       const galleryEncoded = encodeEntryList( gallery )
+
       if( galleryEncoded )
         url.searchParams.set( 'gallery', galleryEncoded )
       else
@@ -592,6 +605,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
     }
 
     pendingSyncRef.current = sync
+
     const timeoutId = setTimeout( () => {
       sync()
       pendingSyncRef.current = null
@@ -677,6 +691,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
         {!mirror ? (
           <Typography>Loading...</Typography>
         ) : (
+
           // Switches to a 2-column layout at 'md' rather than 'lg', so the
           // settings/stats column sits beside the preview on mid-size
           // screens instead of dropping full-width below it. MirrorView is

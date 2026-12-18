@@ -1,4 +1,5 @@
 import { DataTypes } from 'sequelize'
+
 import sequelize from '@/db/sequelize.js'
 
 // A single grantable capability (e.g. 'orders.view', 'orders.edit') that

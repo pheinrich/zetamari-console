@@ -49,6 +49,7 @@ export default function LightboxThumbnail( {entry, contours, selected, onSelect,
           display: 'inline-block',
           cursor: 'pointer',
           borderRadius: 4,
+
           // MirrorView already draws its own 1px divider border - the
           // selected state adds an outline (outside the box, no layout
           // impact) rather than doubling up on borders.

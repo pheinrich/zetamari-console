@@ -1,4 +1,5 @@
 import { DataTypes } from 'sequelize'
+
 import sequelize from '@/db/sequelize.js'
 import Product from '@/db/models/Product'
 import Order from '@/db/models/Order'
@@ -34,6 +35,7 @@ const Piece = sequelize.define(
       allowNull: false,
       defaultValue: 'Design',
     },
+
     // The Shipment that claimed this Piece, once one has - from then on
     // it's no longer fungible (see CONTEXT.md's Shipment).
     shipmentId: { type: DataTypes.INTEGER, allowNull: true, references: { model: Shipment, key: 'id' } },

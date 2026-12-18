@@ -1,6 +1,7 @@
 'use server'
 
 import { Op } from 'sequelize'
+
 import Contour from '@/db/models/Contour'
 import ShapeType from '@/db/models/ShapeType'
 import WoodenBaseInfo from '@/db/models/WoodenBaseInfo'
@@ -40,6 +41,7 @@ async function resolveShapeTypeId( data )
     where: {name: data.shapeName},
     defaults: {name: data.shapeName},
   })
+
   return shapeType.id
 }
 
@@ -49,6 +51,7 @@ async function resolveShapeTypeId( data )
 export async function createContour( data )
 {
   const session = await auth()
+
   if( !session )
     throw new Error( 'Unauthorized', {cause: 401} )
 
@@ -60,17 +63,20 @@ export async function createContour( data )
   await sequelize.sync()
 
   const shapeTypeId = await resolveShapeTypeId( data )
+
   const contour = await Contour.create({
     name: data.name,
     svgData: data.svgData || null,
     shapeTypeId,
   })
+
   return contour.toJSON()
 }
 
 export async function readContour( id )
 {
   const session = await auth()
+
   if( !session )
     throw new Error( 'Unauthorized', {cause: 401} )
 
@@ -86,17 +92,20 @@ export async function readContour( id )
 export async function readContours()
 {
   const session = await auth()
+
   if( !session )
     throw new Error( 'Unauthorized', {cause: 401} )
 
   await sequelize.sync()
   const contours = await Contour.findAll( {include: [{association: 'shape'}]} )
+
   return contours.map( c => c.toJSON() )
 }
 
 export async function updateContour( data )
 {
   const session = await auth()
+
   if( !session )
     throw new Error( 'Unauthorized', {cause: 401} )
 
@@ -112,6 +121,7 @@ export async function updateContour( data )
     throw new Error( 'A custom shape requires a shape family name', {cause: 400} )
 
   const shapeTypeId = await resolveShapeTypeId( data )
+
   await contour.update({
     name: data.name,
     svgData: data.svgData || null,
@@ -125,6 +135,7 @@ export async function updateContour( data )
 export async function deleteContour( id )
 {
   const session = await auth()
+
   if( !session )
     throw new Error( 'Unauthorized', {cause: 401} )
 

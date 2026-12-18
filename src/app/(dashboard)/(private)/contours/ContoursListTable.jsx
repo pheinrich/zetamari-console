@@ -1,8 +1,10 @@
 'use client'
 
 import { useMemo, useTransition } from 'react'
+
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+
 import { toast } from 'react-toastify'
 
 import Card from '@mui/material/Card'
@@ -33,7 +35,7 @@ import {
   getPaginationRowModel,
 } from '@tanstack/react-table'
 
-import ContourThumbnail from './ContourThumbnail'
+import ContourThumbnail from './ContourThumbnail.jsx'
 import { deleteContour } from '@/db/actions/contour'
 import { useTableViewState } from '@/hooks/useTableViewState'
 import tableStyles from '@core/styles/table.module.css'
@@ -48,7 +50,9 @@ const DEFAULT_VIEW = {
 
 const fuzzyFilter = (row, columnId, value, addMeta) => {
   const itemRank = rankItem( row.getValue( columnId ), value )
+
   addMeta( {itemRank} )
+
   return itemRank.passed
 }
 

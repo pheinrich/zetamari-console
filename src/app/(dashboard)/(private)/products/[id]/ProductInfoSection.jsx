@@ -15,6 +15,7 @@ import EditProductInfoDialog from './EditProductInfoDialog'
 export default function ProductInfoSection( {product, info, contourList, children} )
 {
   const [open, setOpen] = useState( false )
+
   // Bumped on each open to remount the popup - see EditProductInfoDialog.
   const [openCount, setOpenCount] = useState( 0 )
   const label = productTypeMeta( product.type ).label

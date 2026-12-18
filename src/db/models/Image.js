@@ -1,4 +1,5 @@
 import { DataTypes } from 'sequelize'
+
 import sequelize from '@/db/sequelize.js'
 
 // A shared pool of S3-hosted images, referenced by URL rather than stored

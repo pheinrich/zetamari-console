@@ -70,6 +70,7 @@ export const infoSchemas = {
     height: optionalPositiveNumber,
     thickness: optionalPositiveNumber,
     bevel: optionalPositiveNumber,
+
     // See MirrorGlassInfo.js - additive alongside `shape`, not yet a
     // replacement for it, so both are optional here.
     contourId: optionalPositiveInt,

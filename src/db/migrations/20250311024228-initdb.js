@@ -55,10 +55,12 @@ module.exports =
         id: { type: Sequelize.DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
         name: { type: Sequelize.DataTypes.STRING, unique: true, allowNull: false },
         sku: { type: Sequelize.DataTypes.STRING, unique: true, allowNull: false },
+
         // Null for finished/assembled products that are just a bill of
         // materials with no type-specific Info row (e.g. a framed mosaic
         // mirror). Set for raw materials that have a matching *Info row.
         type: { type: Sequelize.DataTypes.ENUM( 'bead', 'birdhouse', 'frame', 'grout', 'millefiori', 'mirror', 'substrate', 'tile', 'other' ), allowNull: true },
+
         // Whether a customer may purchase this directly. Raw materials that
         // only ever appear in another product's bill of materials should be
         // false; a material that's also sold on its own (e.g. loose beads)

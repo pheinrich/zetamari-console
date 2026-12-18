@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+
 import EventForm from '../../EventForm'
 import { readEvent } from '@/db/actions/event'
 

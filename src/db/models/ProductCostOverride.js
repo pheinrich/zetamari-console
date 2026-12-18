@@ -1,4 +1,5 @@
 import { DataTypes } from 'sequelize'
+
 import Product from '@/db/models/Product'
 import CostFactor from '@/db/models/CostFactor'
 import sequelize from '@/db/sequelize'

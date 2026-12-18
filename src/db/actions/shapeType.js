@@ -11,11 +11,13 @@ import { auth } from '@/lib/auth'
 export async function readShapeTypes()
 {
   const session = await auth()
+
   if( !session )
     throw new Error( 'Unauthorized', {cause: 401} )
 
   await sequelize.sync()
   const shapeTypes = await ShapeType.findAll( {order: [['name', 'ASC']]} )
+
   return shapeTypes.map( s => s.toJSON() )
 }
 
@@ -30,6 +32,7 @@ export async function readShapeTypes()
 export async function setShapeTypePrototype( shapeTypeId, productId )
 {
   const session = await auth()
+
   if( !session )
     throw new Error( 'Unauthorized', {cause: 401} )
 

@@ -32,6 +32,7 @@ module.exports = {
   async up( queryInterface, Sequelize )
   {
     const ids = await laborFactorIds( queryInterface, Sequelize )
+
     if( !ids.length )
       return
 
@@ -46,6 +47,7 @@ module.exports = {
   async down( queryInterface, Sequelize )
   {
     const ids = await laborFactorIds( queryInterface, Sequelize )
+
     if( !ids.length )
       return
 

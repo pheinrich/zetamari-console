@@ -22,6 +22,7 @@ import ProductOverview from './ProductOverview'
 export default async function ProductPage( {params} )
 {
   const {id} = await params
+
   const [product, materialChoices, images, allSuppliers] = await Promise.all( [
     readProduct( id, true ),
     readBomMaterialChoices( id ),
@@ -39,6 +40,7 @@ export default async function ProductPage( {params} )
 
   // Just what the hero pane shows, as a plain object for the client.
   const primaryImage = product.images?.[0]
+
   const summary = {
     id: product.id,
     name: product.name,

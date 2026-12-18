@@ -1,8 +1,10 @@
 'use client'
 
 import { useMemo, useTransition } from 'react'
+
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+
 import { toast } from 'react-toastify'
 
 import Card from '@mui/material/Card'
@@ -42,7 +44,9 @@ const DEFAULT_VIEW = {
 
 const fuzzyFilter = (row, columnId, value, addMeta) => {
   const itemRank = rankItem( row.getValue( columnId ), value )
+
   addMeta( {itemRank} )
+
   return itemRank.passed
 }
 

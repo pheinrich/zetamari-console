@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { z } from 'zod'
+
 import { formDataToDeepJSON } from '@/utils/formData'
 
 export function useFormSubmit( {schema, onSubmit} )
@@ -19,10 +19,12 @@ export function useFormSubmit( {schema, onSubmit} )
     const data = formDataToDeepJSON( formData )
 
     const parse = schema.safeParse( data )
+
     if( !parse.success )
     {
       setErrors( parse.error.format() )
       setLoading( false )
+
       return
     }
 

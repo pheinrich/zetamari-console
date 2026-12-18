@@ -79,6 +79,7 @@ export default async function CalculatorPage( {searchParams} )
   const galleryFromExplicitLink = Boolean( params?.current || params?.panels )
 
   return (
+
     // Keyed on the raw params so a genuinely different link (a fresh
     // ?current=...&gallery=..., or one of the legacy links, or browser
     // back/forward) remounts with fresh state. In-session edits sync the

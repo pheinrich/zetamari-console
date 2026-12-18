@@ -1,4 +1,3 @@
-import Geometry from 'jsts/org/locationtech/jts/geom/Geometry'
 import LengthIndexedLine from 'jsts/org/locationtech/jts/linearref/LengthIndexedLine'
 import Polygon from 'jsts/org/locationtech/jts/geom/Polygon'
 

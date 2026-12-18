@@ -136,6 +136,7 @@ function decodeSettings( showBack, showDims, showGlass, zoom )
   return {
     showBack: '1' === showBack,
     showDims: showDims ? Number( showDims ) : 0,
+
     // Legacy 4-field entries (from the old ?panels= format) have no
     // showGlass field at all - default that (and only that) case to
     // true, matching DEFAULT_SETTINGS, rather than reading it as false.
@@ -153,6 +154,7 @@ function decodeLegacyEntry( fields, contours, substrateProducts )
 
   const productId = productIdStr ? Number( productIdStr ) : undefined
   const product = substrateProducts?.find( p => p.id === productId ) ?? null
+
   const resolved = resolveSubstrateInfo(
     {width: width ? Number( width ) : undefined, height: height ? Number( height ) : undefined, border: border ? Number( border ) : undefined},
     product,
@@ -248,10 +250,12 @@ export function decodeInitialState( params, contours, substrateProducts )
   if( params?.panels )
   {
     const [first, ...rest] = decodeEntryList( params.panels, contours, substrateProducts )
+
     if( first )
       return {current: first, gallery: rest, pinned: false, tabVisible, pricingColumnVisible}
   }
 
   const blank = resolveSubstrateInfo( {}, null, contours ?? [] )
+
   return {current: {...blank, label: '', settings: DEFAULT_SETTINGS}, gallery: [], pinned: false, tabVisible, pricingColumnVisible}
 }

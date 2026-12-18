@@ -29,12 +29,14 @@ const Lightbox = props => {
 
   const addNewItem = title => {
     const maxId = Math.max( 0, ...store.items.map( item => item.id ) )
+
     dispatch( addItem( {lightboxId: lightbox.id, title: title} ) )
     setItemsList( [...itemsList, {id:maxId + 1, title}] )
 
     const newLightboxes = lightboxes.map( lbox => {
       if( lbox.id === lightbox.id )
         return {...lbox, itemIds: [...lbox.itemIds, maxId + 1 ]}
+
       return lbox
     })
 
@@ -49,6 +51,7 @@ const Lightbox = props => {
     const newLightboxes = lightboxes.map( lbox => {
       if( lbox.id === lightbox.id )
         return {...lbox, title}
+
       return lbox
     })
 
@@ -77,6 +80,7 @@ const Lightbox = props => {
     const newItems = itemsList.map( item => {
       if( item?.id === currentItem?.id )
         return currentItem
+
       return item
     })
 

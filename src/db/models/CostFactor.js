@@ -1,4 +1,5 @@
 import { DataTypes } from 'sequelize'
+
 import sequelize from '@/db/sequelize'
 
 // Lookup table of the calculator's configurable pricing inputs - material-

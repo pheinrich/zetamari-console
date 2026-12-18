@@ -6,7 +6,6 @@ import Coordinate from 'jsts/org/locationtech/jts/geom/Coordinate'
 import DiscreteHausdorffDistance from 'jsts/org/locationtech/jts/algorithm/distance/DiscreteHausdorffDistance'
 import DistanceOp from 'jsts/org/locationtech/jts/operation/distance/DistanceOp'
 import GeometricShapeFactory from 'jsts/org/locationtech/jts/util/GeometricShapeFactory'
-import Geometry from 'jsts/org/locationtech/jts/geom/Geometry'
 import GeometryFactory from 'jsts/org/locationtech/jts/geom/GeometryFactory'
 import MinimumDiameter from 'jsts/org/locationtech/jts/algorithm/MinimumDiameter'
 import UnaryUnionOp from 'jsts/org/locationtech/jts/operation/union/UnaryUnionOp'
@@ -35,6 +34,7 @@ export function buildFromSVGData( data )
   // Assumes line path commands only (i.e. no circular/bezier arcs).
   data.split( ' ' ).filter( val => -1 < val.indexOf( ',' ) ).forEach( val => {
     let pt = val.split( ',' )
+
     coords.push( new Coordinate( parseFloat( pt[0] ), parseFloat( pt[1] ) ) )
   })
 
@@ -117,6 +117,7 @@ export function buildFromType( shapeType, width, height )
 export function getDims( geometry )
 {
   const coords = geometry.getCoordinates()
+
   if( 0 === coords.length )
     return undefined
 
@@ -170,6 +171,7 @@ export function getMinBoundRect( geometry )
     let obb = MinimumDiameter.getMinimumRectangle( geometry )
 
     area = obb.getArea()
+
     // Plain {x, y} objects, not the JSTS Coordinate instances
     // getCoordinates() returns - build()'s result (this is nested inside
     // it, under outside.obb/glass.obb) needs to stay serializable so it
@@ -224,6 +226,7 @@ export function getSVGData( geometry )
 function buffer( geometry, delta )
 {
   let parms = new BufferParameters()
+
   parms.setJoinStyle( BufferParameters.JOIN_MITRE )
 
   return BufferOp.bufferOp( geometry, delta, parms )
@@ -287,6 +290,7 @@ function getCorners( geometry, offset, maxAngle )
     if( isSharp )
     {
       const delta = new Vector2D( u.toCoordinate(), v.toCoordinate() ).normalize().multiply( offset*mag )
+
       result.push( { x: curr.x + delta.getX(), y: curr.y + delta.getY() } )
     }
   }
@@ -336,6 +340,7 @@ export function build( width, height, border, shapeType, outsideSVG, insideSVG, 
   if( !outsideSVG )
   {
     op = buildFromType( shapeType, width, height )
+
     // buildFromType()'s switch has no default case - it only handles
     // the 7 shapes it can draw parametrically (see PARAMETRIC_SHAPES in
     // the 20260715000000-shape-types.js migration) and silently returns
@@ -375,6 +380,7 @@ export function build( width, height, border, shapeType, outsideSVG, insideSVG, 
     sx *= dx
     sy *= dy
   }
+
   insideDims = getDims( ip )
 
   if( !rabbetSVG )

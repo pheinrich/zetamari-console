@@ -1,11 +1,14 @@
 'use server'
 
 import { notFound, unauthorized } from 'next/navigation'
+
 import { Sequelize } from 'sequelize'
+
 import Address from '@/db/models/Address'
 import Event from '@/db/models/Event'
 import BasicEvent from '@/db/models/BasicEvent'
 import Person from '@/db/models/Person'
+
 // Side-effect import - wires up BasicEvent.belongsToMany(Person, {as:
 // 'Participants'}), which readEvent()'s eager include below needs.
 import '@/db/models/BasicEventParticipant'
@@ -74,6 +77,7 @@ export async function readEvent( id, eager )
     unauthorized()
 
   await sequelize.sync()
+
   const event = await Event.findByPk(
     id,
     eager

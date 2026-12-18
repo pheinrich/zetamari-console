@@ -1,7 +1,9 @@
 'use server'
 
 import { notFound, unauthorized } from 'next/navigation'
+
 import { Sequelize } from 'sequelize'
+
 import Address from '@/db/models/Address'
 import LiveClass from '@/db/models/LiveClass'
 import Location from '@/db/models/Location'
@@ -10,6 +12,7 @@ import BasicEvent from '@/db/models/BasicEvent'
 import Person from '@/db/models/Person'
 import '@/db/models/PersonRole'   // wires Person.belongsToMany( Role ) - addRole()
 import Role from '@/db/models/Role'
+
 // Side-effect import - wires up BasicEvent.belongsToMany(Person, {as:
 // 'Participants'}), which readLiveClass()'s eager include below needs.
 import '@/db/models/BasicEventParticipant'

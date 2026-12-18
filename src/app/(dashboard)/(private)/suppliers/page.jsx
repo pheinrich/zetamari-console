@@ -1,4 +1,5 @@
 import Grid from '@mui/material/Grid2'
+
 import { readSuppliers } from '@/db/actions/supplier'
 import SuppliersListTable from './SuppliersListTable'
 

@@ -1,7 +1,9 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+
 import { useRouter } from 'next/navigation'
+
 import { toast } from 'react-toastify'
 
 import Alert from '@mui/material/Alert'
@@ -55,6 +57,7 @@ export default function EditProductInfoDialog( {open, setOpen, product, info, co
       if( result?.error )
       {
         const fields = Object.entries( result.fieldErrors ?? {} ).map( ([field, msgs]) => `${fieldLabel( field )}: ${msgs[0]}` )
+
         setError( {message: result.error, fields} )
 
         return

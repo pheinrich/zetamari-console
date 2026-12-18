@@ -44,12 +44,14 @@ export function nestedObjectToFormData( obj, parentKey = '', formData = new Form
   if( typeof obj !== 'object')
   {
     formData.append( parentKey, obj )
+
     return formData
   }
 
   for( const key in obj )
   {
     const fullKey = Array.isArray( obj ) ? `${parentKey}[${key}]` : (parentKey ? `${parentKey}.${key}` : key)
+
     nestedObjectToFormData( obj[key], fullKey, formData )
   }
 

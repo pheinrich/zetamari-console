@@ -1,4 +1,5 @@
 import Grid from '@mui/material/Grid2'
+
 import { readContours } from '@/db/actions/contour'
 import { computeContourThumbnail } from './contourThumbnail'
 import ContoursListTable from './ContoursListTable'

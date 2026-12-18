@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+
 import PermissionForm from '../../PermissionForm'
 import { readPermission } from '@/db/actions/permission'
 

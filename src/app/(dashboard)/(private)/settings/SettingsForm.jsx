@@ -128,9 +128,11 @@ export default function SettingsForm( {initialData={}, costFactors=[]} )
   })
 
   const byCategory = {}
+
   for( const factor of costFactors )
   {
     const category = factor.category || 'other'
+
     ;(byCategory[category] ??= []).push( factor )
   }
 

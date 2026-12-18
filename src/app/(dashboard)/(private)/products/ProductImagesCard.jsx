@@ -1,7 +1,9 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+
 import { useRouter } from 'next/navigation'
+
 import { toast } from 'react-toastify'
 
 import Card from '@mui/material/Card'
@@ -40,6 +42,7 @@ export default function ProductImagesCard( {productId, images} )
     setError( null )
     startTransition( async () => {
       const result = await addProductImage( productId, url, altText || undefined )
+
       if( result?.error )
         setError( result.error )
       else
@@ -72,6 +75,7 @@ export default function ProductImagesCard( {productId, images} )
   function handleMove( index, direction )
   {
     const other = sorted[index + direction]
+
     if( !other )
       return
 

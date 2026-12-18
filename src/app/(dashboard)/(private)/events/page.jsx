@@ -1,4 +1,5 @@
 import Grid from '@mui/material/Grid2'
+
 import { readEvents } from '@/db/actions/event'
 import EventsListTable from './EventsListTable'
 

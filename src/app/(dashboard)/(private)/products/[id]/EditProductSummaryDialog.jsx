@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useState, useTransition } from 'react'
+
 import { useRouter } from 'next/navigation'
+
 import { toast } from 'react-toastify'
 
 import Alert from '@mui/material/Alert'
@@ -61,6 +63,7 @@ export default function EditProductSummaryDialog( {open, setOpen, product} )
 
   const newType = values.type === ASSEMBLED ? null : values.type
   const typeChanged = newType !== (product.type ?? null)
+
   // Types with an Info row lose those details on a type change.
   const losesInfo = typeChanged && TYPES_WITH_INFO.includes( product.type )
   const canSubmit = values.name.trim() && values.sku.trim() && !isPending
@@ -97,6 +100,7 @@ export default function EditProductSummaryDialog( {open, setOpen, product} )
       if( result?.error )
       {
         setError( result.error )
+
         return
       }
 

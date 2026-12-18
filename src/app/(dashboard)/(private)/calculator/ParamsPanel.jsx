@@ -92,6 +92,7 @@ export default function ParamsPanel( {substrateInfo, setSubstrateInfo, contours}
   function handleWidthBlur( evt )
   {
     const w = Number( evt.target.value )
+
     if( !w || !Number.isFinite( w ) )
       return setWidth( substrateInfo.width ?? '' )
 
@@ -103,6 +104,7 @@ export default function ParamsPanel( {substrateInfo, setSubstrateInfo, contours}
   function handleHeightBlur( evt )
   {
     const h = Number( evt.target.value )
+
     if( !h || !Number.isFinite( h ) )
       return setHeight( substrateInfo.height ?? '' )
 
@@ -114,6 +116,7 @@ export default function ParamsPanel( {substrateInfo, setSubstrateInfo, contours}
   function handleBorderBlur( evt )
   {
     const entered = Number( evt.target.value )
+
     if( !Number.isFinite( entered ) || entered < 0 )
       return setBorder( toDisplayBorder( substrateInfo.border, isPercent ) )
 

@@ -1,4 +1,5 @@
 import { DataTypes } from 'sequelize'
+
 import Image from '@/db/models/Image'
 import Product from '@/db/models/Product'
 import sequelize from '@/db/sequelize.js'
@@ -13,6 +14,7 @@ const ProductImage = sequelize.define(
     id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
     productId: { type: DataTypes.INTEGER, allowNull: false, references: { model: Product, key: 'id' } },
     imageId: { type: DataTypes.INTEGER, allowNull: false, references: { model: Image, key: 'id' } },
+
     // Lowest sortOrder is the product's primary/thumbnail image.
     sortOrder: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
   },

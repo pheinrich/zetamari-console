@@ -31,8 +31,10 @@ const SIZE_WORDS = new Set( ['Mini', 'Small', 'Medium', 'Large'] )
 function parseBaseVariant( name )
 {
   const m = BASE_VARIANT.exec( name )
+
   if( !m || !SIZE_WORDS.has( m[2] ) )
     return null
+
   return {base: m[1], variant: m[2]}
 }
 
@@ -54,6 +56,7 @@ function dimensionLabel( product )
 {
   const w = product.woodenBaseInfo?.width
   const h = product.woodenBaseInfo?.height
+
   return (w && h) ? `${Number( w )}"x${Number( h )}"` : product.name
 }
 
@@ -64,8 +67,10 @@ function byDimensions( a, b )
 {
   const wa = Number( a.woodenBaseInfo?.width ) || 0
   const wb = Number( b.woodenBaseInfo?.width ) || 0
+
   if( wa !== wb )
     return wa - wb
+
   return (Number( a.woodenBaseInfo?.height ) || 0) - (Number( b.woodenBaseInfo?.height ) || 0)
 }
 
@@ -107,6 +112,7 @@ function buildTopItems( shapeEntries )
   for( const entry of shapeEntries )
   {
     const parsed = parseBaseVariant( entry.name )
+
     if( !parsed )
     {
       items.push( {type: 'shape', label: entry.name, entry} )
@@ -127,6 +133,7 @@ function buildTopItems( shapeEntries )
     }
 
     const products = entries.flatMap( e => e.products ).sort( byDimensions )
+
     items.push( {type: 'group', label: base, products} )
   }
 
@@ -147,6 +154,7 @@ function splitSections( items )
     ('shape' === item.type && item.entry.key ? basic : other).push( item )
 
   const byLabel = (a, b) => a.label.localeCompare( b.label )
+
   return [basic.sort( byLabel ), other.sort( byLabel )]
 }
 
@@ -181,6 +189,7 @@ export default function CopyFromMenu( {substrateProducts, onSelect} )
   function pick( product )
   {
     const shapeName = product.woodenBaseInfo?.outside?.shape?.name || 'Shape'
+
     onSelect( product, `${dimensionLabel( product )} ${familyNameFor( shapeName )}` )
     close()
   }

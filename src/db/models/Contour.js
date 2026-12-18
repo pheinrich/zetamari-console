@@ -1,4 +1,5 @@
 import { DataTypes } from 'sequelize'
+
 import sequelize from '@/db/sequelize'
 import ShapeType from '@/db/models/ShapeType'
 

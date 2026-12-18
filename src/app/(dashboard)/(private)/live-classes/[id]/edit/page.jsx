@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+
 import LiveClassForm from '../../LiveClassForm'
 import { readLiveClass, readLocations } from '@/db/actions/liveClass'
 

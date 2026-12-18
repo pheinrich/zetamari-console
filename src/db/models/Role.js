@@ -1,4 +1,5 @@
 import { DataTypes } from 'sequelize'
+
 import sequelize from '@/db/sequelize.js'
 import Permission from '@/db/models/Permission'
 import RolePermission from '@/db/models/RolePermission'

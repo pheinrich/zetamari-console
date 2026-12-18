@@ -171,6 +171,7 @@ function EditableQuantityCell( {value, computedValue, overridden, formatValue, o
     if( '' === draft.trim() || !Number.isFinite( parsed ) )
     {
       setEditing( false )
+
       return
     }
 
@@ -201,6 +202,7 @@ function EditableQuantityCell( {value, computedValue, overridden, formatValue, o
       evt.preventDefault()
       commit()
     }
+
     if( 'Escape' === evt.key )
       setEditing( false )
   }
@@ -273,6 +275,7 @@ export default function ProductCostBreakdown( {
 {
   const [preset, setPreset] = useState( 'all' )
   const [include, setInclude] = useState( () => presetInclude( 'all' ) )
+
   const [expandedSections, setExpandedSections] = useState( () =>
     Object.fromEntries( PRICING_SECTIONS.map( s => [s, true] ) )
   )
@@ -298,6 +301,7 @@ export default function ProductCostBreakdown( {
       costs.rows.map( row => {
         // Extract the key from the factor - support both string keys and factor objects
         const key = row.factor?.key || row.key
+
         return [key, row]
       })
     )
@@ -327,6 +331,7 @@ export default function ProductCostBreakdown( {
         cogsCost,
         wholesaleCost,
         retailCost,
+
         // The TRUE computed default at every column - derived by applying
         // this row's own unit rates to computedQuantity, rather than
         // reusing data.cogsCost/etc (which already reflect any real,
@@ -371,10 +376,12 @@ export default function ProductCostBreakdown( {
   function handleCommit( key, columnKey, rawValue )
   {
     const parsed = Number( rawValue )
+
     if( !Number.isFinite( parsed ) )
       return
 
     const row = effectiveRowsByKey[key]
+
     if( !row )
       return
 
@@ -387,6 +394,7 @@ export default function ProductCostBreakdown( {
     else
     {
       const rate = row.unitRates[columnKey]
+
       if( !rate )
         return
 
@@ -400,7 +408,9 @@ export default function ProductCostBreakdown( {
   {
     setPricingOverrides( prev => {
       const next = {...prev}
+
       delete next[key]
+
       return next
     })
   }
@@ -428,6 +438,7 @@ export default function ProductCostBreakdown( {
     PIECE_COUNT_FIELDS[key].onChange( String( rounded ) )
 
     const quantity = computeSheetBreakageDollar( rounded, costs.sheetBreakageInputs?.[key] )
+
     setPricingOverrides( prev => ({...prev, [key]: {quantity, source: 'quantity'}}) )
   }
 

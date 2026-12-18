@@ -1,5 +1,6 @@
 import { DataTypes } from 'sequelize'
 import bcrypt from 'bcryptjs'
+
 import sequelize from '@/db/sequelize.js'
 import Address from '@/db/models/Address'
 

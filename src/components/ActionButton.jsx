@@ -1,7 +1,9 @@
 'use client'
 
 import { useRef, useTransition } from 'react'
+
 import { useRouter } from 'next/navigation'
+
 import { toast } from 'react-toastify'
 
 import { useConfirm } from '@/contexts/confirmContext'
@@ -16,10 +18,12 @@ export default function ActionButton( {action, id, label, labelPending, targetUr
   async function handleClick()
   {
     const confirmed = await confirm( confirmMsg )
+
     if( !confirmed )
       return
 
     const form = formRef.current
+
     if( !form )
       return;
 

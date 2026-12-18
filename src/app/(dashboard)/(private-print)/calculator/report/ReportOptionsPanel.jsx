@@ -52,6 +52,7 @@ export default function ReportOptionsPanel( {reportKind, initialSettings, showSe
     try
     {
       const stored = window.localStorage.getItem( storageKey( reportKind ) )
+
       if( stored )
         setOptions( prev => ({...prev, ...JSON.parse( stored )}) )
     }
@@ -61,6 +62,7 @@ export default function ReportOptionsPanel( {reportKind, initialSettings, showSe
 
   useEffect( () => {
     onChange( {...options, companyName, logoUrl} )
+
     try { window.localStorage.setItem( storageKey( reportKind ), JSON.stringify( options ) ) }
     catch( err ) { /* storage unavailable (private browsing, quota, ...) */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -79,6 +81,7 @@ export default function ReportOptionsPanel( {reportKind, initialSettings, showSe
   async function handleSaveBranding()
   {
     setSaving( true )
+
     try
     {
       await updateSettings( {companyName, logoUrl} )

@@ -1,4 +1,5 @@
 import { DataTypes } from 'sequelize'
+
 import sequelize from '@/db/sequelize.js'
 
 // The join row behind Role<->Permission's belongsToMany (declared on

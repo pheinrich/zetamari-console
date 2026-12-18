@@ -1,9 +1,13 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { z } from 'zod'
+
+import { useRouter } from 'next/navigation'
+
 import NextLink from 'next/link'
+
+import { z } from 'zod'
+
 
 import Grid from '@mui/material/Grid2'
 import Card from '@mui/material/Card'
@@ -93,6 +97,7 @@ export default function ProductForm( {contourList, initialData={}, costs, comput
   const [type, setType] = useState( initialData?.type || '' )
   const [priceWholesale, setPriceWholesale] = useState( initialData?.priceWholesale || '' )
   const [priceRetail, setPriceRetail] = useState( initialData?.priceRetail || '' )
+
   // Controlled the same way priceWholesale/priceRetail are, for the same
   // reason: `weight` stays an independent, manually-entered figure (see
   // Product.js's comment), but computedWeight - the BOM-weight-sum-plus-
@@ -101,6 +106,7 @@ export default function ProductForm( {contourList, initialData={}, costs, comput
   // something to fill it from, same as the cost breakdown does for the
   // price fields below.
   const [weight, setWeight] = useState( initialData?.weight || '' )
+
   // Controlled the same way, and for the same reason as weight above -
   // lifted here (rather than left as an uncontrolled defaultValue on the
   // Wooden Base Details TextField below) so the Cost Breakdown card's
@@ -110,11 +116,13 @@ export default function ProductForm( {contourList, initialData={}, costs, comput
   // rather than maintaining a second, disconnected copy.
   const [piecesPerSheet, setPiecesPerSheet] = useState( initialData?.woodenBaseInfo?.piecesPerSheet ?? '' )
   const [glassPiecesPerSheet, setGlassPiecesPerSheet] = useState( initialData?.woodenBaseInfo?.glassPiecesPerSheet ?? '' )
+
   // Both only ever seeded once, from the Duplicate flow's snapshot (see
   // products/new/page.jsx) - dupCostRows drives the Included checkboxes/
   // costOverrides.* inputs below, dupBomLines the bill-of-materials
   // lines/bomLines.* inputs. A plain create/edit never touches either.
   const [dupCostRows, setDupCostRows] = useState( () => duplicateCostRows?.map( row => ({...row}) ) ?? [] )
+
   const [dupBomLines, setDupBomLines] = useState( () => (isDuplicate ? (initialData?.bomLines || []).map( line => ({
     materialProductId: line.materialProductId,
     materialName: line.material?.name,
@@ -124,6 +132,7 @@ export default function ProductForm( {contourList, initialData={}, costs, comput
     supplierId: line.supplierId || '',
     supplierName: line.supplier?.name,
   }) ) : []) )
+
   const { handleSubmit, loading, errors, success } = useFormSubmit({
     schema,
     onSubmit: isEdit ? updateProduct : createProduct
