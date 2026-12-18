@@ -27,7 +27,7 @@ const TABS = [
 ]
 
 // `productLabel` is how the Products and Plan tabs name them: 'name',
-// 'sku' or 'both'. `plan` is the Plan tab's phase, and whether its shapes
+// 'sku' or 'both'. `plan` is the Plan tab's phase, and whether its cells
 // show due dates.
 const DEFAULT_PLAN = {sheet: 'Gluing', dates: false}
 const DEFAULT_VIEW = {tab: 'orders', search: '', shipBy: ANY_SHIP_BY, productLabel: 'both', plan: DEFAULT_PLAN}
@@ -143,7 +143,6 @@ export default function Pipeline( {orders, products, pieces} )
             <TabPanel value='plan' className='p-0'>
               <PlanPanel
                 pieces={shownPieces}
-                allPieces={pieces}
                 plan={plan}
                 onPlan={partial => updateView( {plan: {...plan, ...partial}} )}
                 label={view.productLabel}

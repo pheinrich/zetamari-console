@@ -64,18 +64,25 @@ export function trackingRows( pieces, phase )
 
 const byDue = (a, b) => (a.Order.shipDate ?? '9999').localeCompare( b.Order.shipDate ?? '9999' ) || a.orderId - b.orderId || a.id - b.id
 
-// Whose a Piece is, as its shape goes by; 0 for an Order with no customer
+// Whose a Piece is; 0 for an Order with no customer
 export const customerIdOf = piece => piece.Order.customerId ?? 0
 
-// The customers with Pieces on a sheet, by name: [{id, name}]
+// The customers with Pieces on a sheet, most first: [{id, name, count}]
 export function sheetCustomers( rows )
 {
-  const names = new Map( rows.flatMap( r => r.pieces ).map( p => [customerIdOf( p ), customerNameOf( p )] ) )
+  const customers = new Map()
 
-  return [...names].map( ([id, name]) => ({id, name}) ).sort( (a, b) => a.name.localeCompare( b.name ) )
+  for( const p of rows.flatMap( r => r.pieces ) )
+  {
+    const id = customerIdOf( p )
+    const customer = customers.get( id ) ?? {id, name: p.Order.Customer ? customerDisplayName( p.Order.Customer ) : 'No customer', count: 0}
+
+    customer.count++
+    customers.set( id, customer )
+  }
+
+  return [...customers.values()].sort( (a, b) => b.count - a.count || a.name.localeCompare( b.name ) )
 }
-
-export const customerNameOf = piece => piece.Order.Customer ? customerDisplayName( piece.Order.Customer ) : 'No customer'
 
 // '2026-12-02' -> '12/2'
 export const monthDay = date => date ? date.split( '-' ).slice( 1 ).map( Number ).join( '/' ) : null
