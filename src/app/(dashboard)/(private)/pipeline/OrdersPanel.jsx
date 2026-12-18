@@ -23,9 +23,9 @@ const SORTS = {
 }
 
 // The Pipeline page's Orders tab: each Order not yet shipped, with its
-// items still to ship - "3/7" when some have shipped already - and which
-// products they are (as the Shipments list shows them), soonest ship-by
-// first. A row opens its Order. `products` is Pipeline's products by id.
+// items still to ship - "3/7" when some have shipped already - and, under
+// its customer, which products they are (a column of their own made the
+// printout too wide), soonest ship-by first. A row opens its Order. `products` is Pipeline's products by id.
 export default function OrdersPanel( {orders, products} )
 {
   const router = useRouter()
@@ -40,16 +40,20 @@ export default function OrdersPanel( {orders, products} )
               <SortHeader id='order' sort={sort} onSort={onSort}>Order</SortHeader>
               <SortHeader id='customer' sort={sort} onSort={onSort}>Customer</SortHeader>
               <SortHeader id='items' sort={sort} onSort={onSort}>Items</SortHeader>
-              <th>Products</th>
               <SortHeader id='shipBy' sort={sort} onSort={onSort}>Ship by</SortHeader>
             </tr>
           </thead>
           <tbody>
-            {!sorted.length && <tr><td colSpan={5} className='text-center'>No orders to ship</td></tr>}
+            {!sorted.length && <tr><td colSpan={4} className='text-center'>No orders to ship</td></tr>}
             {sorted.map( o => (
               <tr key={o.id} className='cursor-pointer hover:bg-actionHover' onClick={e => !e.target.closest( 'a' ) && router.push( `/orders/${o.id}` )}>
                 <td><Link href={`/orders/${o.id}`}>#{o.id}</Link></td>
-                <td><CustomerName customer={o.Customer} dense /></td>
+                <td>
+                  <CustomerName customer={o.Customer} dense />
+                  <Typography variant='caption' component='div' color='text.secondary' className='whitespace-normal mbs-1'>
+                    {o.lines.map( l => `${amount( l.quantity )} × ${products[l.productId]?.sku ?? `#${l.productId}`}` ).join( ', ' )}
+                  </Typography>
+                </td>
                 <td className='whitespace-nowrap'>
                   {o.itemCount < o.orderedCount
                     ? (
@@ -58,11 +62,6 @@ export default function OrdersPanel( {orders, products} )
                       </Tooltip>
                     )
                     : amount( o.itemCount )}
-                </td>
-                <td>
-                  <Typography variant='body2' className='whitespace-normal'>
-                    {o.lines.map( l => `${amount( l.quantity )} × ${products[l.productId]?.sku ?? `#${l.productId}`}` ).join( ', ' )}
-                  </Typography>
                 </td>
                 <td><DateCell date={o.shipDate} origin={o.shipDateOrigin} /></td>
               </tr>
@@ -73,7 +72,6 @@ export default function OrdersPanel( {orders, products} )
               <tr className='border-bs font-medium'>
                 <td className='plb-3 pli-5' colSpan={2}>Total</td>
                 <td className='plb-3 pli-4'>{amount( sorted.reduce( (n, o) => n + o.itemCount, 0 ) )}</td>
-                <td />
                 <td />
               </tr>
             </tfoot>

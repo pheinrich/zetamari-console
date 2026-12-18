@@ -15,6 +15,7 @@ import { useTableViewState } from '@/hooks/useTableViewState'
 import { customerContactName, customerDisplayName } from '@/utils/customerName'
 import OrdersPanel from './OrdersPanel'
 import PhasesPanel from './PhasesPanel'
+import PlanPanel from './PlanPanel'
 import ProductsPanel from './ProductsPanel'
 import ShipByFilter, { ANY_SHIP_BY, matchesShipBy, shipByLabel } from './ShipByFilter'
 
@@ -22,9 +23,14 @@ const TABS = [
   {value: 'orders', label: 'Orders', icon: 'ri-shopping-cart-2-line'},
   {value: 'products', label: 'Products', icon: 'ri-price-tag-3-line'},
   {value: 'phases', label: 'Phases', icon: 'ri-git-commit-line'},
+  {value: 'plan', label: 'Plan', icon: 'ri-list-check-3'},
 ]
 
-const DEFAULT_VIEW = {tab: 'orders', search: '', shipBy: ANY_SHIP_BY}
+// `productLabel` is how the Products and Plan tabs name them: 'name',
+// 'sku' or 'both'. `plan` is the Plan tab's phase, and whether its shapes
+// show due dates.
+const DEFAULT_PLAN = {sheet: 'Gluing', dates: false}
+const DEFAULT_VIEW = {tab: 'orders', search: '', shipBy: ANY_SHIP_BY, productLabel: 'both', plan: DEFAULT_PLAN}
 
 // The search as lower-case words; a customer's line of an Order matches
 // when every word is in its customer's company or name or the product's
@@ -43,8 +49,8 @@ function matches( typed, customer, product )
 }
 
 // The Pipeline page: everything ordered and not yet shipped, in Orders,
-// Products and Phases tabs, under a search and a Ship By filter that apply
-// to all three and stay put moving between tabs. Its summary stats are on
+// Products, Phases and Plan tabs, under a search and a Ship By filter that
+// apply to all of them and stay put moving between tabs. Its summary stats are on
 // the home dashboard (views/dashboards/home).
 export default function Pipeline( {orders, products, pieces} )
 {
@@ -79,9 +85,8 @@ export default function Pipeline( {orders, products, pieces} )
     for( const o of shown )
       for( const l of o.lines )
       {
-        const row = byId.get( l.productId ) ?? {...products[l.productId], id: l.productId, orderCount: 0, itemCount: 0, orders: []}
+        const row = byId.get( l.productId ) ?? {...products[l.productId], id: l.productId, itemCount: 0, orders: []}
 
-        row.orderCount += 1
         row.itemCount += l.quantity
         row.orders.push( {id: o.id, Customer: o.Customer, shipDate: o.shipDate, shipDateOrigin: o.shipDateOrigin, quantity: l.quantity} )
         byId.set( l.productId, row )
@@ -93,6 +98,9 @@ export default function Pipeline( {orders, products, pieces} )
   const shownPieces = useMemo( () => pieces.filter( p => matchesShipBy( p.Order?.shipDate, shipBy ) && matches( typed, p.Order?.Customer, p.Product ) ),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [pieces, typed, shipBy.mode, shipBy.from, shipBy.to] )
+
+  const plan = {...DEFAULT_PLAN, ...view.plan}
+  const onLabel = productLabel => updateView( {productLabel} )
 
   // What the printout says it shows: the tab, plus any search or Ship By filter
   const printFilters = [
@@ -106,7 +114,7 @@ export default function Pipeline( {orders, products, pieces} )
         <TabContext value={tab}>
           <div className='flex flex-col gap-6 print-area'>
             <div className='print-only'>
-              <Typography variant='h5'>Pipeline: {TABS.find( t => t.value === tab ).label}</Typography>
+              <Typography variant='h5'>{tab === 'plan' ? `${plan.sheet} tracking sheet` : `Pipeline: ${TABS.find( t => t.value === tab ).label}`}</Typography>
               <Typography variant='body2'>
                 {new Date().toLocaleDateString()}{printFilters ? ` · ${printFilters}` : ''}
               </Typography>
@@ -130,8 +138,18 @@ export default function Pipeline( {orders, products, pieces} )
               </div>
             </div>
             <TabPanel value='orders' className='p-0'><OrdersPanel orders={shown} products={products} /></TabPanel>
-            <TabPanel value='products' className='p-0'><ProductsPanel products={productRows} /></TabPanel>
+            <TabPanel value='products' className='p-0'><ProductsPanel products={productRows} label={view.productLabel} onLabel={onLabel} /></TabPanel>
             <TabPanel value='phases' className='p-0'><PhasesPanel pieces={shownPieces} /></TabPanel>
+            <TabPanel value='plan' className='p-0'>
+              <PlanPanel
+                pieces={shownPieces}
+                allPieces={pieces}
+                plan={plan}
+                onPlan={partial => updateView( {plan: {...plan, ...partial}} )}
+                label={view.productLabel}
+                onLabel={onLabel}
+              />
+            </TabPanel>
           </div>
         </TabContext>
       </Grid>
