@@ -21,6 +21,7 @@ import classnames from 'classnames'
 import { rankItem } from '@tanstack/match-sorter-utils'
 import { createColumnHelper, flexRender, getCoreRowModel, getFilteredRowModel, getSortedRowModel, useReactTable } from '@tanstack/react-table'
 
+import SearchField from '@/components/SearchField'
 import { addStockItem, removeStockItems, setStockQuantity } from '@/db/actions/stock'
 import { useConfirm } from '@/contexts/confirmContext'
 import { useTableViewState } from '@/hooks/useTableViewState'
@@ -236,10 +237,9 @@ export default function StockTable( {stock, products} )
         subheader={`${plural( stock.length, 'product' )} tracked`}
         action={(
           <div className='flex flex-wrap gap-4'>
-            <TextField
-              size='small'
+            <SearchField
               value={view.globalFilter ?? ''}
-              onChange={e => updateView( {globalFilter: e.target.value} )}
+              onChange={value => updateView( {globalFilter: value} )}
               placeholder='Search Stock'
             />
             <Button

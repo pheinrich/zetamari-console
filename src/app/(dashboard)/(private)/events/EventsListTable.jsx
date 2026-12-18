@@ -14,7 +14,6 @@ import Chip from '@mui/material/Chip'
 import Divider from '@mui/material/Divider'
 import IconButton from '@mui/material/IconButton'
 import TablePagination from '@mui/material/TablePagination'
-import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 
 import classnames from 'classnames'
@@ -29,6 +28,7 @@ import {
   getPaginationRowModel,
 } from '@tanstack/react-table'
 
+import SearchField from '@/components/SearchField'
 import { deleteEvent } from '@/db/actions/event'
 import { useTableViewState } from '@/hooks/useTableViewState'
 import CustomAvatar from '@core/components/mui/Avatar'
@@ -149,10 +149,9 @@ export default function EventsListTable( {eventData} )
       <CardHeader title='Events' className='pbe-4' />
       <Divider />
       <div className='flex justify-between flex-col items-start sm:flex-row sm:items-center gap-y-4 p-5'>
-        <TextField
-          size='small'
+        <SearchField
           value={view.globalFilter ?? ''}
-          onChange={e => updateView( {globalFilter: e.target.value} )}
+          onChange={value => updateView( {globalFilter: value} )}
           placeholder='Search Events'
           className='max-sm:is-full'
         />

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState, useTransition } from 'react'
+import { useMemo, useTransition } from 'react'
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -14,7 +14,6 @@ import Chip from '@mui/material/Chip'
 import Divider from '@mui/material/Divider'
 import IconButton from '@mui/material/IconButton'
 import TablePagination from '@mui/material/TablePagination'
-import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 
 import classnames from 'classnames'
@@ -29,6 +28,7 @@ import {
   getPaginationRowModel,
 } from '@tanstack/react-table'
 
+import SearchField from '@/components/SearchField'
 import CustomerTableFilters, { filterCustomers } from './CustomerTableFilters'
 import CustomerName from '@/components/CustomerName'
 import { customerFullName, personName } from '@/utils/customerName'
@@ -72,20 +72,6 @@ const fuzzyFilter = (row, columnId, value, addMeta) => {
   addMeta( {itemRank} )
 
   return itemRank.passed
-}
-
-const DebouncedInput = ({ value: initialValue, onChange, debounce = 500, ...props }) => {
-  const [value, setValue] = useState( initialValue )
-
-  useEffect( () => { setValue( initialValue ) }, [initialValue] )
-  useEffect( () => {
-    const timeout = setTimeout( () => onChange( value ), debounce )
-
-    return () => clearTimeout( timeout )
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value] )
-
-  return <TextField {...props} value={value} onChange={e => setValue( e.target.value )} size='small' />
 }
 
 const columnHelper = createColumnHelper()
@@ -226,9 +212,10 @@ export default function CustomersListTable( {customerData} )
       />
       <Divider />
       <div className='flex justify-between flex-col items-start sm:flex-row sm:items-center gap-y-4 p-5'>
-        <DebouncedInput
+        <SearchField
+          debounce={500}
           value={view.globalFilter ?? ''}
-          onChange={value => updateView( {globalFilter: String( value )} )}
+          onChange={value => updateView( {globalFilter: value} )}
           placeholder='Search Customers'
           className='max-sm:is-full'
         />

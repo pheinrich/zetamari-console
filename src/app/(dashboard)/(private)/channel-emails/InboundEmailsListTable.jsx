@@ -33,6 +33,7 @@ import {
   getPaginationRowModel,
 } from '@tanstack/react-table'
 
+import SearchField from '@/components/SearchField'
 import { deleteInboundEmails, reprocessInboundEmails, undoInboundEmails } from '@/db/actions/channelOrder'
 import { announceNavCountsChanged } from '@/hooks/useNavCounts'
 import { useConfirm } from '@/contexts/confirmContext'
@@ -261,10 +262,9 @@ export default function InboundEmailsListTable( {emailData} )
       <Divider />
       <div className='flex justify-between flex-col items-start sm:flex-row sm:items-center gap-y-4 p-5'>
         <div className='flex flex-wrap items-center gap-4'>
-          <TextField
-            size='small'
+          <SearchField
             value={view.globalFilter ?? ''}
-            onChange={e => updateView( {globalFilter: e.target.value} )}
+            onChange={value => updateView( {globalFilter: value} )}
             placeholder='Search Emails'
             className='max-sm:is-full'
           />

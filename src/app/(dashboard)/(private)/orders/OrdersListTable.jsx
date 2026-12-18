@@ -31,6 +31,7 @@ import {
   getPaginationRowModel,
 } from '@tanstack/react-table'
 
+import SearchField from '@/components/SearchField'
 import { combineOrders, deleteOrders } from '@/db/actions/order'
 import { announceNavCountsChanged } from '@/hooks/useNavCounts'
 import { useTableViewState } from '@/hooks/useTableViewState'
@@ -307,10 +308,9 @@ export default function OrdersListTable( {orderData} )
       <Divider />
       <div className='flex justify-between flex-col items-start sm:flex-row sm:items-center gap-y-4 p-5'>
         <div className='flex flex-wrap items-center gap-4'>
-          <TextField
-            size='small'
+          <SearchField
             value={view.globalFilter ?? ''}
-            onChange={e => updateView( {globalFilter: e.target.value} )}
+            onChange={value => updateView( {globalFilter: value} )}
             placeholder='Search Orders'
             className='max-sm:is-full'
           />

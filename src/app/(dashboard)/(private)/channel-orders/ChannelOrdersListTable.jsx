@@ -28,6 +28,7 @@ import {
   getPaginationRowModel,
 } from '@tanstack/react-table'
 
+import SearchField from '@/components/SearchField'
 import CarrierIcon from '@/components/CarrierIcon'
 import { NameLines } from '@/components/CustomerName'
 import { ChannelLabel } from '@/components/ChannelIcon'
@@ -205,10 +206,9 @@ export default function ChannelOrdersListTable( {orderData, etsy, etsyOutcome} )
       <Divider />
       <div className='flex justify-between flex-col items-start sm:flex-row sm:items-center gap-y-4 p-5'>
         <div className='flex flex-wrap items-center gap-4'>
-          <TextField
-            size='small'
+          <SearchField
             value={view.globalFilter ?? ''}
-            onChange={e => updateView( {globalFilter: e.target.value} )}
+            onChange={value => updateView( {globalFilter: value} )}
             placeholder='Search Channel Orders'
             className='max-sm:is-full'
           />

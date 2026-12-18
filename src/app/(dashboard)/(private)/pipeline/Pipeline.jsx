@@ -4,13 +4,12 @@ import { useMemo } from 'react'
 
 import Button from '@mui/material/Button'
 import Grid from '@mui/material/Grid2'
-import InputAdornment from '@mui/material/InputAdornment'
 import Tab from '@mui/material/Tab'
 import TabContext from '@mui/lab/TabContext'
 import TabPanel from '@mui/lab/TabPanel'
-import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 
+import SearchField from '@/components/SearchField'
 import CustomTabList from '@core/components/mui/TabList'
 import { useTableViewState } from '@/hooks/useTableViewState'
 import { customerContactName, customerDisplayName } from '@/utils/customerName'
@@ -117,13 +116,12 @@ export default function Pipeline( {orders, products, pieces} )
                 {TABS.map( t => <Tab key={t.value} value={t.value} label={t.label} icon={<i className={t.icon} />} iconPosition='start' /> )}
               </CustomTabList>
               <div className='flex flex-wrap items-center gap-4 max-sm:is-full'>
-                <TextField
-                  size='small'
+                <SearchField
+                  icon
                   value={view.search ?? ''}
-                  onChange={e => updateView( {search: e.target.value} )}
+                  onChange={value => updateView( {search: value} )}
                   placeholder='Customer, company, product, SKU'
-                  className='max-sm:is-full min-is-[260px]'
-                  slotProps={{input: {startAdornment: <InputAdornment position='start'><i className='ri-search-line' /></InputAdornment>}}}
+                  className='max-sm:is-full min-is-[340px]'
                 />
                 <ShipByFilter value={shipBy} onChange={value => updateView( {shipBy: value} )} />
                 <Button variant='outlined' color='secondary' startIcon={<i className='ri-printer-line' />} onClick={() => window.print()}>
