@@ -10,11 +10,14 @@ import Order from '@/db/models/Order'
 import OrderProduct from '@/db/models/OrderProduct'
 import Piece from '@/db/models/Piece'
 import ChannelOrder from '@/db/models/ChannelOrder'
+import ChannelOrderLine from '@/db/models/ChannelOrderLine'
 import Product from '@/db/models/Product'
 import Shipment, { ShipmentLine } from '@/db/models/Shipment'
 import StockItem from '@/db/models/StockItem'
 import { makesPieces } from '@/libs/channelOrders/accept'
 import * as orderLines from '@/libs/orderLines'
+import { recordDirectSale } from '@/libs/directSales'
+import { createQboDoc, DIRECT_CHANNEL, qboDocTypeFor, qboDocUrl } from '@/libs/quickbooksSales'
 import { orderShipDate } from '@/utils/shipDate'
 import { orderFulfillment, shipmentStep } from '@/utils/shipments'
 import sequelize from '@/db/sequelize'
@@ -137,6 +140,42 @@ export async function updateOrder( data )
 // Pieces has no onDelete: CASCADE on its orderId FK, so they're removed
 // by hand (libs/orderLines.js's deleteOrders()). A Channel Order left
 // with no Order returns to 'new'.
+// Starts the QuickBooks document of one of the Order's sales
+// (`channelOrderId`), or, for an Order entered by hand, records its
+// direct sale and starts that one's Invoice. -> {success, type, id,
+// docNumber, url, warnings, ...} or {error}. A direct sale is kept even
+// when QuickBooks refuses its Invoice, so it can be retried.
+export async function startOrderQboDoc( orderId, channelOrderId = null )
+{
+  const session = await auth()
+
+  if( !session )
+    unauthorized()
+
+  await sequelize.sync()
+
+  try
+  {
+    let saleId = channelOrderId && Number( channelOrderId )
+
+    if( saleId )
+    {
+      if( !await ChannelOrder.count( {where: {id: saleId}, include: [{model: Order, where: {id: orderId}, attributes: [], through: {attributes: []}}]} ) )
+        throw new Error( 'That sale isn\'t this order\'s' )
+    }
+    else
+      saleId = await recordDirectSale( Number( orderId ) )
+
+    const doc = await createQboDoc( saleId )
+
+    return {success: true, ...doc, url: qboDocUrl( doc.type, doc.id )}
+  }
+  catch( error )
+  {
+    return {error: error.message}
+  }
+}
+
 export async function deleteOrder( id )
 {
   return deleteOrders( [id] )
@@ -326,7 +365,12 @@ export async function readOrder( id )
   const order = await Order.findByPk( id, {include: [
     {model: Person, as: 'Customer'},
     GroutingDay,
-    {model: ChannelOrder, attributes: ['id', 'channel', 'externalOrderId', 'shippingMethod'], through: {attributes: []}},   // accepted from - several once combined
+    {   // accepted from - several once combined
+      model: ChannelOrder,
+      attributes: ['id', 'channel', 'externalOrderId', 'shippingMethod', 'qboDocType', 'qboDocId', 'qboDocNumber'],
+      through: {attributes: []},
+      include: [{model: ChannelOrderLine, as: 'Lines', attributes: ['id', 'liveClassId', 'description']}],
+    },
   ]} )
 
   if( !order )
@@ -387,8 +431,20 @@ export async function readOrder( id )
 
   const readyCount = Object.fromEntries( readyRows.map( r => [`${r.shipmentId}:${r.productId}`, Number( r.get( 'count' ) )] ) )
 
+  const json = order.toJSON()
+
+  // Each sale's QuickBooks document: its link, or the one it would start.
+  // An Order entered by hand has no sale yet; starting its Invoice records
+  // one (libs/directSales.js).
+  const channelOrders = json.ChannelOrders.map( ({Lines, ...c}) => ({
+    ...c,
+    qbo: {becomes: c.qboDocId ? null : qboDocTypeFor( c.channel, Lines ), url: qboDocUrl( c.qboDocType, c.qboDocId )},
+  }) )
+
   return {
-    ...withAtRisk( order.toJSON() ),
+    ...withAtRisk( json ),
+    ChannelOrders: channelOrders,
+    qbo: channelOrders.length ? null : {becomes: qboDocTypeFor( DIRECT_CHANNEL, [] )},
     packedOn: fulfillment.packedOn,
     completedOn: fulfillment.completedOn,
     fulfillment,

@@ -1,6 +1,7 @@
 import { Op } from 'sequelize'
 
 import ChannelOrder, { ChannelOrderOrder } from '@/db/models/ChannelOrder'
+import ChannelOrderLine from '@/db/models/ChannelOrderLine'
 import Order from '@/db/models/Order'
 import OrderProduct from '@/db/models/OrderProduct'
 import Piece from '@/db/models/Piece'
@@ -346,7 +347,8 @@ export async function combineOrders( orderIds )
 
 // Deletes Orders with their lines and Pieces. A Channel Order left with
 // no Order (and no class seats enrolled from it) goes back to review
-// ('new').
+// ('new'); a direct sale left so is deleted, or dismissed once it has a
+// QuickBooks document (libs/directSales.js).
 export async function deleteOrders( orderIds )
 {
   const ids = [...new Set( (orderIds ?? []).map( Number ) )]
@@ -370,8 +372,25 @@ export async function deleteOrders( orderIds )
       const enrolled = await enrolledChannelOrderIds( channelOrderIds, transaction )   // its class seats still stand
       const orphaned = channelOrderIds.filter( id => !stillLinked.has( id ) && !enrolled.has( id ) )
 
-      if( orphaned.length )
-        await ChannelOrder.update( {status: 'new'}, {where: {id: orphaned, status: 'accepted'}, transaction} )
+      // A direct sale has no channel's order to review again: it goes,
+      // unless it has started a QuickBooks document, whose link it keeps
+      const direct = orphaned.length ? await ChannelOrder.findAll( {where: {id: orphaned, channel: 'direct'}, attributes: ['id', 'qboDocId'], transaction} ) : []
+      const directIds = new Set( direct.map( d => d.id ) )
+      const unbilled = direct.filter( d => !d.qboDocId ).map( d => d.id )
+      const billed = direct.filter( d => d.qboDocId ).map( d => d.id )
+      const toReview = orphaned.filter( id => !directIds.has( id ) )
+
+      if( unbilled.length )
+      {
+        await ChannelOrderLine.destroy( {where: {channelOrderId: unbilled}, transaction} )
+        await ChannelOrder.destroy( {where: {id: unbilled}, transaction} )
+      }
+
+      if( billed.length )
+        await ChannelOrder.update( {status: 'dismissed', notes: 'Its Order was deleted'}, {where: {id: billed}, transaction} )
+
+      if( toReview.length )
+        await ChannelOrder.update( {status: 'new'}, {where: {id: toReview, status: 'accepted'}, transaction} )
     }
   } )
 }

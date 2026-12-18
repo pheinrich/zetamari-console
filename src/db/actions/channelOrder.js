@@ -48,9 +48,10 @@ export async function readChannelOrders()
   await requireSession()
 
   // QuickBooks history (import-qbo-history.mjs) is thousands of already-
-  // accepted Channel Orders with nothing to review - reached from their
-  // Orders, not listed here.
-  const orders = await ChannelOrder.findAll( {where: {channel: {[Op.ne]: 'quickbooks'}}, order: [['createdAt', 'DESC']]} )
+  // accepted Channel Orders with nothing to review, and direct sales
+  // (libs/directSales.js) are Orders entered by hand - both reached from
+  // their Orders, not listed here.
+  const orders = await ChannelOrder.findAll( {where: {channel: {[Op.notIn]: ['quickbooks', 'direct']}}, order: [['createdAt', 'DESC']]} )
 
   if( !orders.length )
     return []

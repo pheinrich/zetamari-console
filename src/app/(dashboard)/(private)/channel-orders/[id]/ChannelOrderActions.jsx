@@ -146,9 +146,11 @@ export default function ChannelOrderActions( {order} )
             Start QuickBooks {QBO_LABELS[order.qbo.becomes]}
           </Button>
         )}
-        <Button variant='outlined' color='secondary' disabled={isPending} onClick={unaccept} startIcon={<i className='ri-arrow-go-back-line' />}>
-          Unaccept
-        </Button>
+        {order.channel !== 'direct' && (
+          <Button variant='outlined' color='secondary' disabled={isPending} onClick={unaccept} startIcon={<i className='ri-arrow-go-back-line' />}>
+            Unaccept
+          </Button>
+        )}
       </div>
     )
 

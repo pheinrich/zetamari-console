@@ -2,6 +2,7 @@
 
 const CHANNEL_LABELS = {
   artfulhome: 'Artful Home',
+  direct: 'Direct',
   etsy: 'Etsy',
   faire: 'Faire',
   givingtree: 'Giving Tree Gallery',

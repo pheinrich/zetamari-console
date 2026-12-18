@@ -377,6 +377,10 @@ export async function unacceptChannelOrder( channelOrderId )
     if( !order || order.status !== 'accepted' )
       throw new Error( 'This order isn\'t accepted' )
 
+    // There's no channel's order behind it to review again
+    if( order.channel === 'direct' )
+      throw new Error( 'A direct sale can\'t be unaccepted - change or delete its Order instead' )
+
     const orderIds = (await ChannelOrderOrder.findAll( {where: {channelOrderId}, transaction} )).map( l => l.orderId )
     const lineIds = (await ChannelOrderLine.findAll( {where: {channelOrderId}, attributes: ['id'], transaction} )).map( l => l.id )
     const seats = lineIds.length ? await LiveClassAttendee.findAll( {where: {channelOrderLineId: lineIds}, transaction} ) : []

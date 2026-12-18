@@ -7,6 +7,8 @@ import ChannelOrderLine from '@/db/models/ChannelOrderLine'
 import LiveClass from '@/db/models/LiveClass'
 import Person from '@/db/models/Person'
 import Product from '@/db/models/Product'
+import Role from '@/db/models/Role'
+import '@/db/models/PersonRole'
 import { isClassSeatLine } from '@/libs/channelOrders/accept'
 import { localDate } from '@/libs/channelOrders/classSeats'
 import { fetchEtsyReceipt } from '@/libs/channelOrders/etsyApi'
@@ -28,14 +30,21 @@ import { customerDisplayName, personName } from '@/utils/customerName'
 //    "Order #<order>". Etsy collects the sales tax, so nothing is taxed.
 //  - Every other channel (Faire, IndieMe, Houzz, Artful Home, ...): an
 //    Estimate, P.O. the channel's order number.
+//  - A direct sale (an Order entered by hand - see libs/directSales.js):
+//    an Invoice, to be paid later, nothing recorded against it.
 //
-// Class is Retail or Wholesale (by the channel's customers) and WA or out
-// of state (by the ship-to). Items are found by SKU: the matched
+// Class is Retail or Wholesale (by the channel's customers; for a direct
+// sale, by whether the customer is a Wholesale Customer) and WA or out of
+// state (by the ship-to). Items are found by SKU: the matched
 // Product's, then the channel's own.
 
 export const QBO_DOC_LABELS = {SalesReceipt: 'Sales Receipt', Invoice: 'Invoice', Estimate: 'Estimate'}
 
 const RETAIL_CHANNELS = new Set( ['squarespace', 'etsy', 'houzz'] )
+
+// The channel of a sale made directly - an Order entered by hand
+export const DIRECT_CHANNEL = 'direct'
+
 
 // The channel is the customer; the ship-to is its purchaser's, not a
 // billing address.
@@ -67,6 +76,9 @@ export function qboDocTypeFor( channel, lines )
 
   if( channel === 'etsy' )
     return 'SalesReceipt'
+
+  if( channel === DIRECT_CHANNEL )
+    return 'Invoice'
 
   return 'Estimate'
 }
@@ -111,7 +123,7 @@ export async function createQboDoc( channelOrderId, {dryRun = false} = {} )
   if( !type )
     throw new Error( 'This sale came from QuickBooks' )
 
-  const person = order.customerId ? await Person.findByPk( order.customerId, {include: [Address]} ) : null
+  const person = order.customerId ? await Person.findByPk( order.customerId, {include: [Address, {model: Role, attributes: ['name'], through: {attributes: []}}]} ) : null
 
   if( !person )
     throw new Error( 'It has no customer yet' )
@@ -122,9 +134,11 @@ export async function createQboDoc( channelOrderId, {dryRun = false} = {} )
   const shipTo = order.shipTo ?? null
   const ownAddress = person.Address ? {...person.Address.toJSON(), name: personName( person ) ?? customerDisplayName( person )} : null
   const shipAddress = shipTo ?? ownAddress
-  const washington = inWashington( [shipTo, ownAddress], type === 'Invoice' )
+  const classes = order.Lines.some( isClassSeatLine )
+  const washington = inWashington( [shipTo, ownAddress], classes )
   const taxed = order.channel !== 'etsy' && washington
-  const classRef = salesClass( order.channel, washington, refs, warnings )
+  const wholesale = order.channel === DIRECT_CHANNEL ? person.Roles.some( r => r.name === 'Wholesale Customer' ) : !RETAIL_CHANNELS.has( order.channel )
+  const classRef = salesClass( wholesale, washington, refs, warnings )
 
   for( const line of lines )
     if( line.DetailType === 'SalesItemLineDetail' && line.SalesItemLineDetail.ItemRef.value !== 'SHIPPING_ITEM_ID' )
@@ -145,7 +159,7 @@ export async function createQboDoc( channelOrderId, {dryRun = false} = {} )
     CustomField: po ? [{DefinitionId: '1', Name: 'P.O. Number', Type: 'StringType', StringValue: po.slice( 0, 31 )}] : undefined,
   }
 
-  if( type === 'Invoice' )
+  if( classes )
   {
     const first = firstClassDate( order.Lines )
 
@@ -177,7 +191,10 @@ export async function createQboDoc( channelOrderId, {dryRun = false} = {} )
       doc.PrivateNote = `Order #${order.externalOrderId}`
   }
 
-  const payWith = type === 'Invoice' && {
+  // A class invoice records what Squarespace took; a direct sale's is paid later
+  const paid = classes && order.channel === 'squarespace' ? Number( order.total ) || 0 : 0
+
+  const payWith = paid > 0 && {
     PaymentMethodRef: refs.paymentMethod( squarespacePayment( order.paymentType ) ),
     DepositToAccountRef: refs.account( UNDEPOSITED_FUNDS ),
   }
@@ -185,7 +202,7 @@ export async function createQboDoc( channelOrderId, {dryRun = false} = {} )
   refs.check()
 
   if( dryRun )
-    return {type, doc, payment: payWith && {...payWith, TotalAmt: Number( order.total ), PaymentRefNum: order.externalOrderId}, expectedTotal: expectedTotal( order ), warnings}
+    return {type, doc, payment: payWith && {...payWith, TotalAmt: paid, PaymentRefNum: order.externalOrderId}, expectedTotal: expectedTotal( order ), warnings}
 
   const saved = await qboSave( type, doc )
   const result = {type, id: saved.Id, docNumber: saved.DocNumber ?? null, total: saved.TotalAmt, paymentId: null, warnings}
@@ -198,12 +215,10 @@ export async function createQboDoc( channelOrderId, {dryRun = false} = {} )
     warnings.push( `QuickBooks' total is $${money( saved.TotalAmt )}; ${channelName( order.channel )} charged $${money( expected )}${order.channel === 'etsy' ? ' before Etsy\'s sales tax' : ''} - check the tax and discount` )
 
   // The class payment Squarespace took
-  if( type === 'Invoice' && Number( order.total ) > 0 )
+  if( payWith )
   {
     try
     {
-      const paid = Number( order.total )
-
       const payment = await qboSave( 'Payment', {
         CustomerRef: {value: customerId},
         TotalAmt: paid,
@@ -228,9 +243,11 @@ export async function createQboDoc( channelOrderId, {dryRun = false} = {} )
 
 // --- Lines ---
 
+// The items in SKU order, as an Order lists its products (a class's $0
+// materials line right after it), then the discount, then shipping.
 async function itemLines( order, type, refs, warnings )
 {
-  const lines = []
+  const groups = []   // [{sku, lines}]
 
   for( const line of order.Lines )
   {
@@ -247,25 +264,27 @@ async function itemLines( order, type, refs, warnings )
       const date = classDate( line.LiveClass )
       const deposit = /\bdeposit\b/i.test( line.description ?? '' )
       const price = deposit && item?.UnitPrice ? item.UnitPrice : Number( line.unitPrice ) || item?.UnitPrice || 0
-
-      lines.push( salesLine( item, quantity, price, [item?.Description, date].filter( Boolean ).join( '\n' ) ) )
+      const group = {sku: classSku, lines: [salesLine( item, quantity, price, [item?.Description, date].filter( Boolean ).join( '\n' ) )]}
 
       const upgradeSku = DEFAULT_UPGRADES[classSku]
       const upgrade = upgradeSku && refs.item( upgradeSku )
 
       if( upgrade )
-        lines.push( salesLine( upgrade, quantity, 0, `Materials included: ${upgrade.Name}` ) )
+        group.lines.push( salesLine( upgrade, quantity, 0, `Materials included: ${upgrade.Name}` ) )
       else if( !upgradeSku )
         warnings.push( `No default materials line for ${classSku}` )
 
+      groups.push( group )
       continue
     }
 
     const item = refs.item( line.Product?.sku, line.sku )
 
     if( item )
-      lines.push( salesLine( item, quantity, Number( line.unitPrice ?? item.UnitPrice ?? 0 ), item.Description || line.description ) )
+      groups.push( {sku: line.Product?.sku ?? item.Sku ?? line.sku, lines: [salesLine( item, quantity, Number( line.unitPrice ?? item.UnitPrice ?? 0 ), lineDescription( order, line, item ) )]} )
   }
+
+  const lines = groups.sort( (a, b) => bySku( a.sku, b.sku ) ).flatMap( g => g.lines )
 
   const discount = Number( order.discount ) || 0
 
@@ -278,6 +297,26 @@ async function itemLines( order, type, refs, warnings )
     lines.push( {DetailType: 'SalesItemLineDetail', Amount: shipping, SalesItemLineDetail: {ItemRef: {value: 'SHIPPING_ITEM_ID'}}} )
 
   return lines
+}
+
+// The Order page's SKU order: natural ('A2' before 'A10'), case ignored,
+// none last
+function bySku( a, b )
+{
+  if( !a || !b )
+    return !a - !b
+
+  return a.localeCompare( b, undefined, {numeric: true, sensitivity: 'base'} )
+}
+
+// The QuickBooks item's own description. A direct sale's line also
+// carries what the customer asked for (the Order line's description).
+function lineDescription( order, line, item )
+{
+  if( order.channel === DIRECT_CHANNEL )
+    return [item.Description, line.description].map( text ).filter( Boolean ).join( '\n' ) || undefined
+
+  return item.Description || line.description
 }
 
 function salesLine( item, qty, unitPrice, description )
@@ -391,7 +430,7 @@ async function lists()
   return cachedLists
 }
 
-function salesClass( channel, washington, refs, warnings )
+function salesClass( wholesale, washington, refs, warnings )
 {
   if( washington === null )
   {
@@ -400,7 +439,7 @@ function salesClass( channel, washington, refs, warnings )
     return undefined
   }
 
-  return refs.salesClass( CLASSES[RETAIL_CHANNELS.has( channel ) ? 'retail' : 'wholesale'][washington ? 'wa' : 'out'] )
+  return refs.salesClass( CLASSES[wholesale ? 'wholesale' : 'retail'][washington ? 'wa' : 'out'] )
 }
 
 // true / false, or null when none of the addresses (best first) says.

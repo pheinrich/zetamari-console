@@ -23,6 +23,10 @@ const ORIGIN_LABELS = {
 
 // An Order: its scheduling dates, and its products - edited in place
 // (OrderLinesTable). Customer and Promised Date are changed via Edit.
+// Its server actions run here too: starting a QuickBooks document makes
+// several QuickBooks requests in a row.
+export const maxDuration = 60
+
 export default async function OrderPage( {params} )
 {
   const {id} = await params
