@@ -2,7 +2,7 @@
 // menu's sections and with its icons. `suggested` ones are listed before
 // anything is typed.
 const data = [
-  { name: 'Home', url: '/dashboards/crm', icon: 'ri-home-smile-line', section: 'Tools' },
+  { name: 'Home', url: '/', icon: 'ri-home-smile-line', section: 'Tools' },
   { name: 'Visualizer', url: '/calculator', icon: 'ri-ruler-2-line', section: 'Tools', suggested: true },
   { name: 'Pipeline', url: '/pipeline', icon: 'ri-layout-grid-line', section: 'Tools', suggested: true },
   { name: 'Address Book', url: '/customers', icon: 'ri-contacts-book-line', section: 'Tools', suggested: true },

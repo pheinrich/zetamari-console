@@ -17,7 +17,7 @@
  */
 const themeConfig = {
   templateName: 'Zetamari',
-  homePageUrl: '/dashboards/crm',
+  homePageUrl: '/',
   settingsCookieName: 'materio-mui-next-demo-1',
   mode: 'system', // 'system', 'light', 'dark'
   skin: 'default', // 'default', 'bordered'
