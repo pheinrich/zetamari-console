@@ -37,9 +37,3 @@ export const getServerMode = async () => {
 
   return mode === 'system' ? systemMode : mode
 }
-
-export const getSkin = async () => {
-  const settingsCookie = await getSettingsFromCookie()
-
-  return settingsCookie.skin || 'default'
-}

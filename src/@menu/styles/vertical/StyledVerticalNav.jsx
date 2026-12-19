@@ -2,7 +2,7 @@
 import styled from '@emotion/styled'
 
 // Util Imports
-import { horizontalNavClasses, menuClasses, verticalNavClasses } from '../../utils/menuClasses'
+import { verticalNavClasses } from '../../utils/menuClasses'
 
 const StyledVerticalNav = styled.aside`
   ${({ scrollWithContent }) =>
@@ -54,11 +54,6 @@ const StyledVerticalNav = styled.aside`
       margin-inline-start: -${width}px;
     }
   `}
-
-  &.${horizontalNavClasses.root} .${menuClasses.root} > ul {
-    flex-direction: column;
-    align-items: stretch;
-  }
 
   /* User Styles */
   ${({ customStyles }) => customStyles}

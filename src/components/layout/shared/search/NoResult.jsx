@@ -4,27 +4,12 @@ import Link from 'next/link'
 // Third-party Imports
 import classnames from 'classnames'
 
-const noResultData = [
-  {
-    label: 'Analytics',
-    href: '/dashboards/analytics',
-    icon: 'ri-bar-chart-line'
-  },
-  {
-    label: 'User Profile',
-    href: '/pages/user-profile',
-    icon: 'ri-user-3-line'
-  },
-  {
-    label: 'CRM',
-    href: '/dashboards/crm',
-    icon: 'ri-pie-chart-2-line'
-  }
-]
+// Data Imports
+import data from '@/data/searchData'
+
+const noResultData = data.filter(item => ['/pipeline', '/orders', '/products'].includes(item.url))
 
 const NoResult = ({ searchValue, setOpen }) => {
-  // Hooks
-
   return (
     <div className='flex items-center justify-center grow flex-wrap plb-14 pli-16 overflow-y-auto overflow-x-hidden bs-full'>
       <div className='flex flex-col items-center'>
@@ -35,12 +20,12 @@ const NoResult = ({ searchValue, setOpen }) => {
           {noResultData.map((item, index) => (
             <li key={index} className='flex items-center'>
               <Link
-                href={item.href}
+                href={item.url}
                 className='flex items-center gap-2 hover:text-primary focus-visible:text-primary focus-visible:outline-0'
                 onClick={() => setOpen(false)}
               >
                 <i className={classnames(item.icon, 'text-xl')} />
-                <p className='text-[15px] leading-[1.4667] truncate'>{item.label}</p>
+                <p className='text-[15px] leading-[1.4667] truncate'>{item.name}</p>
               </Link>
             </li>
           ))}

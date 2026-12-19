@@ -22,7 +22,6 @@ import NoResult from './NoResult'
 
 // Hook Imports
 import useVerticalNav from '@menu/hooks/useVerticalNav'
-import { useSettings } from '@core/hooks/useSettings'
 
 // Style Imports
 import './styles.css'
@@ -35,7 +34,6 @@ const transformedData = data.reduce((acc, item) => {
   const existingSection = acc.find(section => section.title === item.section)
 
   const newItem = {
-    id: item.id,
     name: item.name,
     url: item.url,
 
@@ -119,14 +117,13 @@ const NavSearch = () => {
   // Hooks
   const router = useRouter()
   const pathName = usePathname()
-  const { settings } = useSettings()
 
   const { isBreakpointReached } = useVerticalNav()
   const isAboveMdScreen = useMediaQuery(theme => theme.breakpoints.up('md'))
 
   // When an item is selected from the search results
   const onSearchItemSelect = item => {
-    item.url.startsWith('http') ? window.open(item.url, '_blank') : router.push(item.url)
+    router.push(item.url)
     setOpen(false)
   }
 
@@ -183,7 +180,7 @@ const NavSearch = () => {
 
   return (
     <>
-      {isBreakpointReached || settings.layout === 'horizontal' ? (
+      {isBreakpointReached ? (
         <NavbarTooltip title='Search ⌘K' menuOpen={open}>
           <IconButton className='text-textPrimary' onClick={() => setOpen(true)} aria-label='Search'>
             <i className='ri-search-line text-textPrimary' />

@@ -4,112 +4,17 @@ import Link from 'next/link'
 // Third-party Imports
 import classnames from 'classnames'
 
-const defaultSuggestions = [
-  {
-    sectionLabel: 'Popular Searches',
-    items: [
-      {
-        label: 'Analytics',
-        href: '/dashboards/analytics',
-        icon: 'ri-bar-chart-line'
-      },
-      {
-        label: 'CRM',
-        href: '/dashboards/crm',
-        icon: 'ri-pie-chart-2-line'
-      },
-      {
-        label: 'eCommerce',
-        href: '/dashboards/ecommerce',
-        icon: 'ri-shopping-bag-3-line'
-      },
-      {
-        label: 'User List',
-        href: '/apps/user/list',
-        icon: 'ri-file-user-line'
-      }
-    ]
-  },
-  {
-    sectionLabel: 'Apps',
-    items: [
-      {
-        label: 'Calendar',
-        href: '/apps/calendar',
-        icon: 'ri-calendar-line'
-      },
-      {
-        label: 'Invoice List',
-        href: '/apps/invoice/list',
-        icon: 'ri-file-list-3-line'
-      },
-      {
-        label: 'User List',
-        href: '/apps/user/list',
-        icon: 'ri-file-user-line'
-      },
-      {
-        label: 'Roles & Permissions',
-        href: '/apps/roles',
-        icon: 'ri-lock-unlock-line'
-      }
-    ]
-  },
-  {
-    sectionLabel: 'Pages',
-    items: [
-      {
-        label: 'User Profile',
-        href: '/pages/user-profile',
-        icon: 'ri-user-3-line'
-      },
-      {
-        label: 'Account Settings',
-        href: '/pages/account-settings',
-        icon: 'ri-settings-4-line'
-      },
-      {
-        label: 'Pricing',
-        href: '/pages/pricing',
-        icon: 'ri-money-dollar-circle-line'
-      },
-      {
-        label: 'FAQ',
-        href: '/pages/faq',
-        icon: 'ri-question-line'
-      }
-    ]
-  },
-  {
-    sectionLabel: 'Forms & Charts',
-    items: [
-      {
-        label: 'Form Layouts',
-        href: '/forms/form-layouts',
-        icon: 'ri-file-text-line'
-      },
-      {
-        label: 'Form Validation',
-        href: '/forms/form-validation',
-        icon: 'ri-checkbox-multiple-line'
-      },
-      {
-        label: 'Form Wizard',
-        href: '/forms/form-wizard',
-        icon: 'ri-equalizer-line'
-      },
-      {
-        label: 'Apex Charts',
-        href: '/charts/apex-charts',
-        icon: 'ri-line-chart-line'
-      }
-    ]
-  }
-]
+// Data Imports
+import data from '@/data/searchData'
+
+const suggested = data.filter(item => item.suggested)
+
+const defaultSuggestions = [...new Set(suggested.map(item => item.section))].map(section => ({
+  sectionLabel: section,
+  items: suggested.filter(item => item.section === section)
+}))
 
 const DefaultSuggestions = ({ setOpen }) => {
-  // Hooks
-
   return (
     <div className='flex grow flex-wrap gap-x-[48px] gap-y-8 plb-14 pli-16 overflow-y-auto overflow-x-hidden bs-full'>
       {defaultSuggestions.map((section, index) => (
@@ -124,12 +29,12 @@ const DefaultSuggestions = ({ setOpen }) => {
             {section.items.map((item, i) => (
               <li key={i} className='flex'>
                 <Link
-                  href={item.href}
+                  href={item.url}
                   className='flex items-center overflow-x-hidden cursor-pointer gap-2 hover:text-primary focus-visible:text-primary focus-visible:outline-0'
                   onClick={() => setOpen(false)}
                 >
                   {item.icon && <i className={classnames(item.icon, 'flex text-xl')} />}
-                  <p className='text-[15px] leading-[1.4667] truncate'>{item.label}</p>
+                  <p className='text-[15px] leading-[1.4667] truncate'>{item.name}</p>
                 </Link>
               </li>
             ))}
