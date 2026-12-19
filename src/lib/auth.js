@@ -10,6 +10,7 @@ import CredentialProvider from 'next-auth/providers/credentials'
 import GoogleProvider from 'next-auth/providers/google'
 
 import { authConfig } from '@/lib/auth.config'
+import { userForGoogleProfile } from '@/libs/googleSignIn'
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
@@ -54,16 +55,35 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
 
   callbacks: {
-    async jwt( {token, user} )
+    // Google vouches for who someone is, not that they may use the console:
+    // only people on the Users page may. Refused, they land back on /login.
+    async signIn( {account, profile} )
     {
-      if( user )
+      return account?.provider !== 'google' || Boolean( await userForGoogleProfile( profile ) )
+    },
+    async jwt( {token, user, account, profile} )
+    {
+      if( user && account?.provider === 'google' )
+      {
+        const person = await userForGoogleProfile( profile )
+
+        if( !person )
+          return null
+
+        token.id = String( person.id )
+        token.name = [person.firstName, person.lastName].filter( Boolean ).join( ' ' )
+        token.email = person.email
+      }
+      else if( user )
       {
         token.id = user.id
         token.name = user.name
         token.email = user.email
       }
 
-      return token
+      // Google sign-ins from before that check hold a random id, not a
+      // Person's: end those sessions
+      return /^\d+$/.test( String( token.id ) ) ? token : null
     },
     async session( {session, token} )
     {

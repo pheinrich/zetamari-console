@@ -16,6 +16,7 @@ import Checkbox from '@mui/material/Checkbox'
 import Button from '@mui/material/Button'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import Divider from '@mui/material/Divider'
+import Alert from '@mui/material/Alert'
 
 // Third-party Imports
 import { signIn } from 'next-auth/react'
@@ -140,6 +141,13 @@ const Login = ({ mode }) => {
             <Typography variant='h4'>{`Welcome to ${themeConfig.templateName}!👋🏻`}</Typography>
             <Typography>Please sign in to your account</Typography>
           </div>
+          {searchParams.get('error') && (
+            <Alert severity='error'>
+              {searchParams.get('error') === 'AccessDenied'
+                ? 'That Google account isn\'t one of the console\'s users.'
+                : 'Signing in didn\'t work. Please try again.'}
+            </Alert>
+          )}
           <form
             noValidate
             action={() => {}}

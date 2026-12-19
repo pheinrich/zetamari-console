@@ -6,7 +6,7 @@
 // AuthGuard/GuestOnlyRoute server components rather than middleware, but
 // keeping this split avoids painting us into a corner if that changes.
 export const authConfig = {
-  pages: { signIn: '/login' },
+  pages: { signIn: '/login', error: '/login' },
   providers: [],
   session: { strategy: 'jwt' },
 }
