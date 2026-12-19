@@ -10,6 +10,7 @@
   --header-height: 64px;
   --header-z-index: var(--mui-zIndex-appBar);
   --footer-z-index: 10;
+  --customizer-z-index: var(--mui-zIndex-drawer);
   --search-z-index: var(--mui-zIndex-tooltip);
   --drawer-z-index: var(--mui-zIndex-drawer);
   --backdrop-color: rgb(var(--mui-mainColorChannels-light) / 0.5);

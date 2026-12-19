@@ -1,8 +1,9 @@
 'use client'
-import { createContext, useState } from 'react'
+import { createContext, useMemo, useState } from 'react'
 
 // Config Imports
 import themeConfig from '@configs/themeConfig'
+import primaryColorConfig from '@configs/primaryColorConfig'
 
 // Hook Imports
 import { useObjectCookie } from '@core/hooks/useObjectCookie'
@@ -10,40 +11,70 @@ import { useObjectCookie } from '@core/hooks/useObjectCookie'
 // Initial Settings Context
 export const SettingsContext = createContext(null)
 
-const defaultSettings = {
-  mode: themeConfig.mode,
-  skin: themeConfig.skin,
-  semiDark: themeConfig.semiDark,
-  layout: themeConfig.layout,
-  navbarContentWidth: themeConfig.navbar.contentWidth,
-  contentWidth: themeConfig.contentWidth,
-  footerContentWidth: themeConfig.footer.contentWidth,
-  primaryColor: themeConfig.primaryColor
-}
-
-// Only these two are a person's own to choose, so they're all that's read
-// from the cookie: older cookies also hold what the theme customizer set
-// (colors, skin, widths, a horizontal layout), which no longer applies.
-const ownSettings = cookie => ({
-  ...(['system', 'light', 'dark'].includes(cookie?.mode) && { mode: cookie.mode }),
-  ...(['vertical', 'collapsed'].includes(cookie?.layout) && { layout: cookie.layout })
-})
-
 // Settings Provider
 export const SettingsProvider = props => {
-  const [settingsCookie, updateSettingsCookie] = useObjectCookie(themeConfig.settingsCookieName, props.settingsCookie)
+  // Initial Settings
+  const initialSettings = {
+    mode: themeConfig.mode,
+    skin: themeConfig.skin,
+    semiDark: themeConfig.semiDark,
+    layout: themeConfig.layout,
+    navbarContentWidth: themeConfig.navbar.contentWidth,
+    contentWidth: themeConfig.contentWidth,
+    footerContentWidth: themeConfig.footer.contentWidth,
+    primaryColor: primaryColorConfig[0].main
+  }
 
-  const [settings, setSettings] = useState({ ...defaultSettings, ...ownSettings(settingsCookie) })
+  const updatedInitialSettings = {
+    ...initialSettings,
+    mode: props.mode || themeConfig.mode
+  }
 
-  const updateSettings = changes => {
-    setSettings(prev => {
-      const next = { ...prev, ...changes }
+  // Cookies
+  const [settingsCookie, updateSettingsCookie] = useObjectCookie(
+    themeConfig.settingsCookieName,
+    JSON.stringify(props.settingsCookie) !== '{}' ? props.settingsCookie : updatedInitialSettings
+  )
 
-      updateSettingsCookie(ownSettings(next))
+  // A cookie may still ask for the horizontal layout, which is gone
+  const savedSettings =
+    settingsCookie.layout === 'horizontal' ? { ...settingsCookie, layout: themeConfig.layout } : settingsCookie
 
-      return next
+  // State
+  const [_settingsState, _updateSettingsState] = useState(
+    JSON.stringify(savedSettings) !== '{}' ? savedSettings : updatedInitialSettings
+  )
+
+  const updateSettings = settings => {
+    _updateSettingsState(prev => {
+      const newSettings = { ...prev, ...settings }
+
+      updateSettingsCookie(newSettings)
+
+      return newSettings
     })
   }
 
-  return <SettingsContext.Provider value={{ settings, updateSettings }}>{props.children}</SettingsContext.Provider>
+  const resetSettings = () => {
+    updateSettings(initialSettings)
+  }
+
+  const isSettingsChanged = useMemo(
+    () => JSON.stringify(initialSettings) !== JSON.stringify(_settingsState),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [_settingsState]
+  )
+
+  return (
+    <SettingsContext.Provider
+      value={{
+        settings: _settingsState,
+        updateSettings,
+        isSettingsChanged,
+        resetSettings
+      }}
+    >
+      {props.children}
+    </SettingsContext.Provider>
+  )
 }

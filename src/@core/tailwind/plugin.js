@@ -66,6 +66,7 @@ export default plugin(function () {}, {
       zIndex: {
         header: 'var(--header-z-index)',
         footer: 'var(--footer-z-index)',
+        customizer: 'var(--customizer-z-index)',
         search: 'var(--search-z-index)',
         drawer: 'var(--drawer-z-index)'
       }
