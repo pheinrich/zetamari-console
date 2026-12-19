@@ -102,9 +102,11 @@ const Login = ({ mode }) => {
       router.replace(redirectURL)
     } else {
       if (res?.error) {
-        const error = JSON.parse(res.error)
-
-        setErrorState(error)
+        setErrorState(
+          res.error === 'CredentialsSignin'
+            ? 'Email or password is invalid'
+            : "Something went wrong and we couldn't sign you in. Please try again."
+        )
       }
     }
   }
@@ -172,7 +174,7 @@ const Login = ({ mode }) => {
                   }}
                   {...((errors.email || errorState !== null) && {
                     error: true,
-                    helperText: errors?.email?.message || errorState?.message[0]
+                    helperText: errors?.email?.message || errorState
                   })}
                 />
               )}

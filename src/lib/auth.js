@@ -24,28 +24,21 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       {
         const { email, password } = credentials
 
-        try
-        {
-          const res = await fetch( `${process.env.API_URL}/login`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify( { email, password } ),
-          })
+        const res = await fetch( `${process.env.API_URL}/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify( { email, password } ),
+        })
 
-          const data = await res.json()
+        if( res.status === 200 )
+          return await res.json()
 
-          if( res.status === 401 )
-            throw new Error( JSON.stringify( data ) )
-
-          if( res.status === 200 )
-            return data
-
+        // Null is a wrong email or password (the login page sees
+        // "CredentialsSignin"); throwing is a fault of ours ("Configuration")
+        if( res.status === 401 )
           return null
-        }
-        catch( e )
-        {
-          throw new Error( e.message )
-        }
+
+        throw new Error( `Password check failed: ${res.status}` )
       },
     }),
     GoogleProvider({
