@@ -94,7 +94,6 @@ export default function ImageLibrary( {images, onChanged, onUploaded, selectable
         {/* Search and table */}
         <div className='flex min-is-0 flex-col gap-3 md:is-2/3'>
           <SearchField
-            icon
             placeholder='Search file names and alt text'
             value={search}
             onChange={setSearch}

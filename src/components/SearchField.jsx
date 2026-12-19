@@ -6,11 +6,11 @@ import IconButton from '@mui/material/IconButton'
 import InputAdornment from '@mui/material/InputAdornment'
 import TextField from '@mui/material/TextField'
 
-// A search box: a small TextField with an X that empties it once there's
-// text. onChange( text ) gets the string itself, not an event. `debounce`
-// (ms) holds it back until typing pauses; clearing always applies at once.
-// `icon` shows a magnifier in front.
-export default function SearchField( {value, onChange, debounce = 0, icon = false, ...props} )
+// A search box: a small TextField with a magnifier in front and an X that
+// empties it once there's text. onChange( text ) gets the string itself, not
+// an event. `debounce` (ms) holds it back until typing pauses; clearing
+// always applies at once.
+export default function SearchField( {value, onChange, debounce = 0, ...props} )
 {
   const [text, setText] = useState( value )
   const inputRef = useRef( null )
@@ -45,7 +45,7 @@ export default function SearchField( {value, onChange, debounce = 0, icon = fals
       onChange={e => change( e.target.value, debounce )}
       slotProps={{
         input: {
-          startAdornment: icon && <InputAdornment position='start'><i className='ri-search-line' /></InputAdornment>,
+          startAdornment: <InputAdornment position='start'><i className='ri-search-line' /></InputAdornment>,
 
           // Hidden rather than absent when empty, so the box keeps its width
           endAdornment: (

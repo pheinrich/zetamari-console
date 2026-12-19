@@ -162,7 +162,6 @@ export default function UsedInReviewDialog( {open, setOpen, product} )
         {error && <Alert severity='error'>{error}</Alert>}
 
         <SearchField
-          icon
           fullWidth
           placeholder='Search by name or SKU'
           value={search}

@@ -125,7 +125,6 @@ export default function Pipeline( {orders, products, pieces} )
               </CustomTabList>
               <div className='flex flex-wrap items-center gap-4 max-sm:is-full'>
                 <SearchField
-                  icon
                   value={view.search ?? ''}
                   onChange={value => updateView( {search: value} )}
                   placeholder='Customer, company, product, SKU'
