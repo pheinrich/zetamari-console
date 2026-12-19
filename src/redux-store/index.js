@@ -5,16 +5,10 @@ import { persistStore, persistReducer, FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, 
 import storageSession from 'redux-persist/lib/storage/session'
 
 // Slice Imports
-import calculatorReducer from '@/redux-store/slices/calculator'
 import tableViewReducer from '@/redux-store/slices/tableView'
 import visualizerReducer from '@/redux-store/slices/visualizer'
 
 const rootReducer = combineReducers({
-/*  chatReducer,
-  calendarReducer,
-  kanbanReducer,
-  emailReducer,
-*/  calculatorReducer,
   tableViewReducer,
   visualizerReducer
 })
@@ -22,7 +16,7 @@ const rootReducer = combineReducers({
 const persistConfig = {
   key: 'root',
   storage: storageSession,
-  whitelist: ['calculatorReducer', 'tableViewReducer', 'visualizerReducer'],
+  whitelist: ['tableViewReducer', 'visualizerReducer'],
 }
 
 const persistedReducer = persistReducer( persistConfig, rootReducer )

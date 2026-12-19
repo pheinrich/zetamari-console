@@ -16,8 +16,8 @@ import AppReactDatepicker from '@/libs/styles/AppReactDatepicker'
 
 // The color-keyed "calendars" a Basic Event can be tagged with (see
 // EVENT_COLORS in EventCalendar.jsx) - same mini-calendar + "Event
-// Filters" checkbox-per-calendar layout as the reference apps/calendar
-// demo (src/views/apps/calendar/SidebarLeft.jsx), just filtering by
+// Filters" checkbox-per-calendar layout as Materio's calendar demo had,
+// just filtering by
 // BasicEvent.color instead of a Redux-store "calendar" category, since
 // that's the closest thing we have to one.
 export default function EventCalendarSidebar( {
