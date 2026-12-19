@@ -24,7 +24,6 @@ export default function CarrierIcon( {method} )
     <Tooltip title={method}>
       {logo
 
-        // eslint-disable-next-line @next/next/no-img-element
         ? <img src={logo} alt={method} className='shrink-0' style={{blockSize: 18, inlineSize: 'auto'}} />
         : <i className='ri-truck-line text-lg text-textSecondary shrink-0' role='img' aria-label={method} />}
     </Tooltip>

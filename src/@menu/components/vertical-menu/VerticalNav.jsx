@@ -185,7 +185,7 @@ const VerticalNav = props => {
 
         {/* Display verticalNav background image if provided by user through props */}
         {backgroundImage && (
-          // eslint-disable-next-line lines-around-comment
+
           /* VerticalNav Background Image */
           <img
             className={classnames(verticalNavClasses.image, styles.root)}
@@ -197,7 +197,7 @@ const VerticalNav = props => {
 
       {/* When verticalNav is toggled on smaller screen, show/hide verticalNav backdrop */}
       {isToggledContext && breakpointReached && (
-        // eslint-disable-next-line lines-around-comment
+
         /* VerticalNav Backdrop */
         <StyledBackdrop
           role='button'

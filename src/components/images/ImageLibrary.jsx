@@ -74,7 +74,6 @@ export default function ImageLibrary( {images, onChanged, onUploaded, selectable
                   style={{blockSize: 300, backgroundColor: 'var(--mui-palette-action-hover)'}}
                   onDoubleClick={() => openImage( active.url )}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img key={active.imageId} src={active.url} alt={active.altText ?? ''} onLoad={noteDims( active.imageId )} className='max-is-full max-bs-full object-contain' />
                 </div>
               </Tooltip>
@@ -135,7 +134,6 @@ export default function ImageLibrary( {images, onChanged, onUploaded, selectable
                         </td>
                       )}
                       <td>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={image.url} alt='' loading='lazy' className='block rounded object-cover' style={{inlineSize: 48, blockSize: 48}} />
                       </td>
                       <td>

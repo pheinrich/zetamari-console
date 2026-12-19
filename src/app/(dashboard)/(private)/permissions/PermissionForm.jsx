@@ -39,7 +39,6 @@ export default function PermissionForm( {initialData={}} )
   useEffect( () => {
     if( success )
       router.push( '/permissions' )
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [success, router] )
 
   return (

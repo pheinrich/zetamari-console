@@ -44,7 +44,7 @@ export default function WorkingPanelReport( {label, mirror, settings, initialSet
           <CardContent className='flex flex-col gap-3'>
             {options?.showCompany && (options.companyName || options.logoUrl) && (
               <Stack direction='row' spacing={2} alignItems='center'>
-                {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary user-supplied logo URL, can't be pre-registered with next/image */}
+                {/* Arbitrary user-supplied logo URL, can't be pre-registered with next/image */}
                 {options.logoUrl && <img src={options.logoUrl} alt='' style={{height: 36}} />}
                 {options.companyName && <Typography variant='h6'>{options.companyName}</Typography>}
               </Stack>

@@ -57,7 +57,6 @@ export default function RoleForm( {initialData={}, permissionOptions=[]} )
   useEffect( () => {
     if( success )
       router.push( '/roles' )
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [success, router] )
 
   return (

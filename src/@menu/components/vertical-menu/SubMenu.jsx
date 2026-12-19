@@ -305,7 +305,7 @@ const SubMenu = (props, ref) => {
   )
 
   return (
-    // eslint-disable-next-line lines-around-comment
+
     /* Sub Menu */
     <StyledSubMenu
       ref={ref}
@@ -397,7 +397,7 @@ const SubMenu = (props, ref) => {
                 open: isSubMenuOpen
               })
             ) : (
-              // eslint-disable-next-line lines-around-comment
+
               /* Expanded Arrow Icon */
               <StyledVerticalNavExpandIcon open={isSubMenuOpen} transitionDuration={transitionDuration}>
                 <ChevronRight fontSize='1rem' />

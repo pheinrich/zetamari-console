@@ -82,13 +82,13 @@ const Navigation = props => {
   }, [settings.layout])
 
   return (
-    // eslint-disable-next-line lines-around-comment
+
     // Sidebar Vertical Menu
     <VerticalNav
       customStyles={navigationCustomStyles(verticalNavOptions, theme)}
       collapsedWidth={68}
       backgroundColor='var(--mui-palette-background-default)'
-      // eslint-disable-next-line lines-around-comment
+
       // The following condition adds the data-dark attribute to the VerticalNav component
       // when semiDark is enabled and the mode or systemMode is light
       {...(isSemiDark &&

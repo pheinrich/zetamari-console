@@ -625,7 +625,6 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
       if( pendingSyncRef.current )
         pendingSyncRef.current()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [] )
 
   if( 0 === contours.length )

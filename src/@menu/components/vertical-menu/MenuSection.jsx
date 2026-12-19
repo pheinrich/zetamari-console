@@ -55,7 +55,7 @@ const MenuSection = (props, ref) => {
   }
 
   return (
-    // eslint-disable-next-line lines-around-comment
+
     // Menu Section
     <StyledVerticalMenuSection
       ref={ref}

@@ -136,7 +136,6 @@ export default function ProductImagesTab( {productId, images} )
                           opacity: item.linkId === dragId ? 0.4 : 1,
                         }}
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={item.url}
                           alt={item.altText ?? ''}

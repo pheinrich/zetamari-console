@@ -40,7 +40,7 @@ export default function LightboxReport( {entries, gallery, contours, initialSett
 
       {options?.showCompany && (options.companyName || options.logoUrl) && (
         <Stack direction='row' spacing={2} alignItems='center'>
-          {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary user-supplied logo URL, can't be pre-registered with next/image */}
+          {/* Arbitrary user-supplied logo URL, can't be pre-registered with next/image */}
           {options.logoUrl && <img src={options.logoUrl} alt='' style={{height: 36}} />}
           {options.companyName && <Typography variant='h6'>{options.companyName}</Typography>}
         </Stack>
