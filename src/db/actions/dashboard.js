@@ -5,7 +5,7 @@ import { unauthorized } from 'next/navigation'
 import { QueryTypes } from 'sequelize'
 
 import sequelize from '@/db/sequelize'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 
 // Figures for the home dashboard. Sales come from accepted Channel Orders:
 // the QuickBooks history import (import-qbo-history.mjs) plus orders

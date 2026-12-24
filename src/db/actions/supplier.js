@@ -10,7 +10,7 @@ import Product from '@/db/models/Product'
 import Supplier from '@/db/models/Supplier'
 import SupplierProduct from '@/db/models/SupplierProduct'
 import sequelize from '@/db/sequelize'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { deleteOwnedAddress, saveOwnedAddress } from '@/libs/addresses'
 import { markProductsCostStale } from '@/db/actions/productCost'
 

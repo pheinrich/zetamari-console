@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { startEtsyAuthorization } from '@/libs/channelOrders/etsyApi'
 
 // "Connect Etsy": sends a logged-in console user to Etsy to approve

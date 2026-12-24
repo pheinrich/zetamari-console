@@ -7,7 +7,7 @@ import { Sequelize } from 'sequelize'
 import Role from '@/db/models/Role'
 import Permission from '@/db/models/Permission'
 import sequelize from '@/db/sequelize'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 
 export async function createRole( data )
 {

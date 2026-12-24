@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { completeEtsyAuthorization } from '@/libs/channelOrders/etsyApi'
 
 // Etsy's redirect back after the shop owner approves (or declines) access

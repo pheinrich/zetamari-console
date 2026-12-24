@@ -6,7 +6,7 @@ import Contour from '@/db/models/Contour'
 import ShapeType from '@/db/models/ShapeType'
 import WoodenBaseInfo from '@/db/models/WoodenBaseInfo'
 import sequelize from '@/db/sequelize'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { markProductsCostStale } from '@/db/actions/productCost'
 
 // A Contour's svgData/shape feeds geometry (libs/mirror.js's build(),

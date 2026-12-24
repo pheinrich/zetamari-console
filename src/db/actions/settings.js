@@ -3,7 +3,7 @@
 import CostFactor from '@/db/models/CostFactor'
 import Settings from '@/db/models/Settings'
 import sequelize from '@/db/sequelize'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { bitCostPerHour, utilitiesCostPerHour } from '@/libs/machineRates'
 import { woodenBaseRatePerSqIn } from '@/libs/woodenBaseRates'
 import { markAllProductsCostStale } from '@/db/actions/productCost'

@@ -1,5 +1,5 @@
 // Third-party Imports
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 
 // Component Imports
 import AuthRedirect from '@/components/AuthRedirect'

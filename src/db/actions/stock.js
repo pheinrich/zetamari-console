@@ -6,7 +6,7 @@ import Product from '@/db/models/Product'
 import StockItem from '@/db/models/StockItem'
 import sequelize from '@/db/sequelize'
 import { makesPieces } from '@/libs/channelOrders/accept'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 
 // Inventory > Stock: which Products are tracked, and how many of each are
 // on hand. Each write returns {success} or {error} a person can read.

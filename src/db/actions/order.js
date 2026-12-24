@@ -21,7 +21,7 @@ import { createQboDoc, DIRECT_CHANNEL, qboDocTypeFor, qboDocUrl } from '@/libs/q
 import { orderShipDate } from '@/utils/shipDate'
 import { orderFulfillment, shipmentStep } from '@/utils/shipments'
 import sequelize from '@/db/sequelize'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { markAllOrdersScheduleStale, markOrdersScheduleStale } from '@/db/actions/scheduling'
 
 // `lines` is [{productId, quantity, description}, ...] from the intake form's

@@ -310,7 +310,7 @@ Take these in any order. Each follows the same pattern.
 - [ ] **Images:** `actions/productImage.js`, `src/components/images/`
 - [ ] **Inbound emails:** `channel-emails/`
 - [ ] **Settings:** `actions/settings.js`, `settings/`
-- [ ] **Signing in:** `src/lib/auth.js`, `src/app/api/login/route.js`, `src/libs/googleSignIn.js`, `src/views/Login.jsx`
+- [ ] **Signing in:** `src/libs/auth.js`, `src/app/api/login/route.js`, `src/libs/googleSignIn.js`, `src/views/Login.jsx`
 - [ ] **Forgot password:** `actions/passwordReset.js`, `src/libs/passwordResetToken.js`, `src/libs/email.js`
 - [ ] **Outside services:** `etsyApi.js` and `faireApi.js` in `src/libs/channelOrders/`
 

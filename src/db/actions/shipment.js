@@ -8,7 +8,7 @@ import Product from '@/db/models/Product'
 import Shipment, { ShipmentLine } from '@/db/models/Shipment'
 import sequelize from '@/db/sequelize'
 import * as shipments from '@/libs/shipments'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { shipmentStep } from '@/utils/shipments'
 
 // Shipments - see CONTEXT.md's Shipment entry; the rules are in

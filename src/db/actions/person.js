@@ -20,7 +20,7 @@ import Product from '@/db/models/Product'
 import LiveClassAttendee from '@/db/models/LiveClassAttendee'
 import LiveClass from '@/db/models/LiveClass'
 import sequelize from '@/db/sequelize'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { isDiscountEligible, DEFAULT_DISCOUNT_PERCENT } from '@/libs/customerLoyalty'
 import { deleteOwnedAddress, saveOwnedAddress } from '@/libs/addresses'
 

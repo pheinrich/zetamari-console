@@ -6,7 +6,7 @@ import ChannelOrder from '@/db/models/ChannelOrder'
 import InboundEmail from '@/db/models/InboundEmail'
 import Shipment from '@/db/models/Shipment'
 import sequelize from '@/db/sequelize'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 
 // The menu's bubbles (hooks/useNavCounts.js):
 //   receivedEmails     Inbound Emails still 'received' - arrived, not yet

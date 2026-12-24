@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { ingestUploadedPdf } from '@/libs/channelOrders/ingest'
 
 // An order PDF dropped on the Inbound page (channel-emails/PdfDropZone):

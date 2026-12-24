@@ -13,7 +13,7 @@ import Person from '@/db/models/Person'
 // 'Participants'}), which readEvent()'s eager include below needs.
 import '@/db/models/BasicEventParticipant'
 import sequelize from '@/db/sequelize'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { deleteOwnedAddress, saveOwnedAddress } from '@/libs/addresses'
 import { occurrenceDateRange } from '@/utils/basicEventFormat'
 

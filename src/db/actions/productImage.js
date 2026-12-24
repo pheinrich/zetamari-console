@@ -10,7 +10,7 @@ import Image from '@/db/models/Image'
 import Product from '@/db/models/Product'
 import ProductImage from '@/db/models/ProductImage'
 import sequelize from '@/db/sequelize'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 
 // Product images live in S3 (s3://zetamari-console/images/products/) and
 // are served through CloudFront; the Images table keeps just the public

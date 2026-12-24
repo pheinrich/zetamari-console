@@ -17,7 +17,7 @@ import Role from '@/db/models/Role'
 // 'Participants'}), which readLiveClass()'s eager include below needs.
 import '@/db/models/BasicEventParticipant'
 import sequelize from '@/db/sequelize'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { seedDiscountIfEligible } from '@/db/actions/person'
 import { occurrenceDateRange } from '@/utils/basicEventFormat'
 import { addressFields, saveOwnedAddress } from '@/libs/addresses'

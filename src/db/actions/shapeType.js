@@ -2,7 +2,7 @@
 
 import ShapeType from '@/db/models/ShapeType'
 import sequelize from '@/db/sequelize'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 
 // Every shape family a Contour can belong to (see ShapeType.js and
 // Contour.js's `shape` association) - used by ContourForm to populate

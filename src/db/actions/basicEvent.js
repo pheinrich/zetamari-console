@@ -16,7 +16,7 @@ import LiveClass from '@/db/models/LiveClass'
 // time anything in this process tries to `include` Participants.
 import '@/db/models/BasicEventParticipant'
 import sequelize from '@/db/sequelize'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 
 // Generic CRUD for BasicEvent (Title/Start Datetime/End Datetime/Color/
 // Description) - see that model's doc comment and docs/adr/0008. Shared

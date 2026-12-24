@@ -24,7 +24,7 @@ import Supplier from '@/db/models/Supplier'
 import '@/db/models/SupplierProduct'
 import TileInfo from '@/db/models/TileInfo'
 import sequelize from '@/db/sequelize'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { markProductsCostStale } from '@/db/actions/productCost'
 import { INFO_KEY, infoSchemas } from '@/libs/productInfo'
 

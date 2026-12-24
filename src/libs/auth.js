@@ -9,7 +9,7 @@ import NextAuth from 'next-auth'
 import CredentialProvider from 'next-auth/providers/credentials'
 import GoogleProvider from 'next-auth/providers/google'
 
-import { authConfig } from '@/lib/auth.config'
+import { authConfig } from '@/libs/auth.config'
 import { userForGoogleProfile } from '@/libs/googleSignIn'
 
 export const { handlers, auth, signIn, signOut } = NextAuth({

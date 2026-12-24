@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 
 import InboundEmail from '@/db/models/InboundEmail'
 import sequelize from '@/db/sequelize'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { isPdf } from '@/libs/channelOrders/pdf'
 
 // An order PDF taken from a forward (see libs/channelOrders/ingest.js's

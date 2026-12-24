@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { completeQboAuthorization, qboRedirectUri } from '@/libs/quickbooks'
 
 // Intuit's redirect back after the company's owner approves (or declines)

@@ -7,7 +7,7 @@ import { Op, UniqueConstraintError } from 'sequelize'
 import Product from '@/db/models/Product'
 import ProductAlias from '@/db/models/ProductAlias'
 import sequelize from '@/db/sequelize'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { matchUnmatchedLinesWithSku } from '@/libs/channelOrders/matching'
 
 // Product Aliases - channel SKUs known to mean a Product (see

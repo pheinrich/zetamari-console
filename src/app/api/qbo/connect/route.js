@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { qboRedirectUri, startQboAuthorization } from '@/libs/quickbooks'
 
 // "Connect QuickBooks": sends a logged-in console user to Intuit to

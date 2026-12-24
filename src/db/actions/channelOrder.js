@@ -23,7 +23,7 @@ import { etsyConnection } from '@/libs/channelOrders/etsyApi'
 import { MATCHABLE_STATUSES, matchUnmatchedLinesWithSku, rememberAlias } from '@/libs/channelOrders/matching'
 import { deleteInboundEmail as deleteEmail, processInboundEmail, refreshChannelOrderFromApi, undoInboundEmail as undoProcessing } from '@/libs/channelOrders/ingest'
 import { isPdf, readPdf } from '@/libs/channelOrders/pdf'
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { customerFullName } from '@/utils/customerName'
 
 // Review of order intake - Channel Orders staged from sales-channel

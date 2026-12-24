@@ -2,7 +2,7 @@
 
 import { unauthorized } from 'next/navigation'
 
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 import { qboConnection } from '@/libs/quickbooks'
 
 // The QuickBooks connection, for Settings' "Connect QuickBooks" card.

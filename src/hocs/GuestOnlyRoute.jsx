@@ -2,7 +2,7 @@
 import { redirect } from 'next/navigation'
 
 // Third-party Imports
-import { auth } from '@/lib/auth'
+import { auth } from '@/libs/auth'
 
 // Config Imports
 import themeConfig from '@configs/themeConfig'
