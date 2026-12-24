@@ -313,8 +313,6 @@ export async function readCustomerOrders( customerId )
   if( 0 === orders.length )
     return []
 
-  // `attributes` always given - OrderProduct has no id column (see its
-  // model's doc comment)
   const lines = await OrderProduct.findAll( {where: {orderId: orders.map( o => o.id )}, attributes: ['orderId', 'productId', 'quantity'], raw: true} )
   const productIds = [...new Set( lines.map( l => l.productId ) )]
   const products = productIds.length ? await Product.findAll( {where: {id: productIds}, attributes: ['id', 'sku'], raw: true} ) : []

@@ -214,23 +214,23 @@ async function run( work )
   }
 }
 
-export async function setOrderLineQuantity( orderId, productId, quantity )
+export async function setOrderLineQuantity( orderId, lineId, quantity )
 {
   return run( async () => {
-    await orderLines.setOrderLineQuantity( orderId, productId, quantity )
+    await orderLines.setOrderLineQuantity( orderId, lineId, quantity )
     await markOrdersScheduleStale( [orderId] )
   } )
 }
 
-export async function setOrderLineDescription( orderId, productId, description )
+export async function setOrderLineDescription( orderId, lineId, description )
 {
-  return run( () => orderLines.setOrderLineDescription( orderId, productId, description ) )
+  return run( () => orderLines.setOrderLineDescription( orderId, lineId, description ) )
 }
 
-export async function removeOrderLines( orderId, productIds )
+export async function removeOrderLines( orderId, lineIds )
 {
   return run( async () => {
-    await orderLines.removeOrderLines( orderId, productIds )
+    await orderLines.removeOrderLines( orderId, lineIds )
     await markOrdersScheduleStale( [orderId] )
   } )
 }
@@ -243,7 +243,7 @@ export async function addOrderLine( orderId, productId, quantity )
   } )
 }
 
-// moves: [{productId, quantity}] -> {orderId} of the new Order
+// moves: [{lineId, quantity}] -> {orderId} of the new Order
 export async function splitOrder( orderId, moves )
 {
   return run( async () => {
@@ -380,14 +380,23 @@ export async function readOrder( id )
   // hand instead, same "don't rely on default association aliasing"
   // approach customer.js's readCustomerOrders() already uses for this
   // exact table.
-  const orderProducts = await OrderProduct.findAll( {where: {orderId: id}} )
+  const orderProducts = await OrderProduct.findAll( {where: {orderId: id}, order: [['id', 'ASC']]} )
 
   const products = orderProducts.length
     ? await Product.findAll( {where: {id: orderProducts.map( l => l.productId )}} )
     : []
 
   const productById = Object.fromEntries( products.map( p => [p.id, p.toJSON()] ) )
-  const lines = orderProducts.map( l => ({...l.toJSON(), Product: productById[l.productId], makesPieces: makesPieces( productById[l.productId] )}) )
+
+  // `productQuantity`: the Order's total of the line's product, which can
+  // have several lines (utils/specialSku.js) - what its Pieces, Stock and
+  // Shipments, kept by product, are measured against
+  const productQuantities = {}
+
+  for( const l of orderProducts )
+    productQuantities[l.productId] = (productQuantities[l.productId] ?? 0) + Number( l.quantity ?? 0 )
+
+  const lines = orderProducts.map( l => ({...l.toJSON(), productQuantity: productQuantities[l.productId], Product: productById[l.productId], makesPieces: makesPieces( productById[l.productId] )}) )
 
   // Piece counts grouped by product + phase - shown per product line in
   // the Products table (a flat shop-wide phase count wasn't useful on
@@ -419,7 +428,7 @@ export async function readOrder( id )
   const stockFor = line => ({
     tracked: onHandByProductId.has( line.productId ),
     onHand: onHandByProductId.get( line.productId ) ?? null,
-    needed: Math.max( 0, Number( line.quantity ?? 0 ) - (pickedByProductId.get( line.productId ) ?? 0) ),
+    needed: Math.max( 0, line.productQuantity - (pickedByProductId.get( line.productId ) ?? 0) ),
   })
 
   // Each Shipment line's claimed Pieces that are Ready, for built products

@@ -47,7 +47,7 @@ export async function recordDirectSale( orderId )
     const person = await Person.findByPk( order.customerId, {include: [{model: Role, attributes: ['name'], through: {attributes: []}}], transaction} )
     const wholesale = person.Roles.some( r => r.name === 'Wholesale Customer' )
 
-    const rows = await OrderProduct.findAll( {where: {orderId}, transaction} )
+    const rows = await OrderProduct.findAll( {where: {orderId}, order: [['id', 'ASC']], transaction} )
 
     if( !rows.length )
       throw new Error( 'The order has no products' )

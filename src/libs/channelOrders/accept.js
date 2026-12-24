@@ -18,11 +18,12 @@ import { classSeat } from '@/libs/channelOrders/classSeats'
 import { saveOwnedAddress } from '@/libs/addresses'
 import { customerFullName } from '@/utils/customerName'
 import { parseRequestedDate } from '@/utils/shipDate'
+import { isSpecial } from '@/utils/specialSku'
 
 // Accepting a reviewed Channel Order into an Order - see CONTEXT.md's
 // Channel Order entry. The Order gets what hand entry gives it
 // (db/actions/order.js's createOrder()): a customer, a promised date,
-// an OrderProduct per product and a Piece per unit of each production
+// an OrderProduct per product (per line, for a Special SKU) and a Piece per unit of each production
 // item. Everything the channel reported - prices, shipping, tax,
 // commission, ship-to - stays on the Channel Order, linked to the Order
 // through ChannelOrderOrder (many-to-many, since Orders can later be
@@ -337,20 +338,23 @@ export async function acceptChannelOrder( channelOrderId, {customerId, promisedD
       promisedDateOrigin: promisedDate ? 'explicit' : null,
     }, {transaction} )
 
-    // One OrderProduct per product - the Order page counts Pieces per product
-    const byProduct = new Map()
+    // One OrderProduct per product - but a Special SKU's lines each stay
+    // their own, with what the channel said of it (its size, colors, ...)
+    const entries = new Map()
 
     for( const line of productLines )
     {
-      const entry = byProduct.get( line.Product.id ) ?? {product: line.Product, quantity: 0}
+      const special = isSpecial( line.Product )
+      const key = special ? `line ${line.id}` : line.Product.id
+      const entry = entries.get( key ) ?? {product: line.Product, quantity: 0, description: special ? line.description?.trim() || null : null}
 
       entry.quantity += Number( quantities[line.id] ?? line.quantity )
-      byProduct.set( line.Product.id, entry )
+      entries.set( key, entry )
     }
 
-    for( const {product, quantity} of byProduct.values() )
+    for( const {product, quantity, description} of entries.values() )
     {
-      await OrderProduct.create( {orderId: created.id, productId: product.id, quantity}, {transaction} )
+      await OrderProduct.create( {orderId: created.id, productId: product.id, quantity, description}, {transaction} )
 
       if( makesPieces( product ) )
         await Piece.bulkCreate( Array.from( {length: quantity}, () => ({orderId: created.id, productId: product.id, phase: 'Design'}) ), {transaction} )

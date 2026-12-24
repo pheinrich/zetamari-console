@@ -87,14 +87,19 @@ const day = at => at ? new Date( at ).toISOString().slice( 0, 10 ) : null
 
 // An Order's fulfillment, from its lines ([{productId, quantity}]) and
 // Shipments (each with its Lines): how much of each product is already
-// on a Shipment (`allocated`, productId -> quantity), and when the whole
+// on a Shipment (`allocated`, productId -> quantity), how many units
+// aren't on any (`unallocated`), and when the whole
 // Order was packed and shipped - the latest such Shipment's date, once
 // every line is covered by Shipments that far along; null until then.
 // `status` is 'shipped', 'partly shipped' (some Shipment handed off),
 // 'in fulfillment' (Shipments, none handed off yet) or null.
 export function orderFulfillment( lines, shipments )
 {
+  const ordered = {}   // a product can have several lines
   const allocated = {}
+
+  for( const l of lines )
+    ordered[l.productId] = (ordered[l.productId] ?? 0) + Number( l.quantity )
 
   for( const s of shipments )
     for( const l of s.Lines ?? [] )
@@ -108,7 +113,7 @@ export function orderFulfillment( lines, shipments )
       for( const l of s.Lines ?? [] )
         covered[l.productId] = (covered[l.productId] ?? 0) + Number( l.quantity )
 
-    const all = lines.length > 0 && lines.every( l => (covered[l.productId] ?? 0) >= Number( l.quantity ) )
+    const all = lines.length > 0 && Object.entries( ordered ).every( ([productId, quantity]) => (covered[productId] ?? 0) >= quantity )
 
     return all ? day( Math.max( ...done.map( s => new Date( s[doneAt] ).getTime() ) ) ) : null
   }
@@ -121,7 +126,9 @@ export function orderFulfillment( lines, shipments )
       : shipments.length ? 'in fulfillment'
         : null
 
-  return {allocated, packedOn, completedOn, status}
+  const unallocated = Object.entries( ordered ).reduce( (n, [productId, quantity]) => n + Math.max( 0, quantity - (allocated[productId] ?? 0) ), 0 )
+
+  return {allocated, unallocated, packedOn, completedOn, status}
 }
 
 // A ship-to (ChannelOrder.shipTo's shape) as display lines.

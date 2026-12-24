@@ -11,12 +11,16 @@ import { enrolledChannelOrderIds, makesPieces } from '@/libs/channelOrders/accep
 import { PHASE_ORDER } from '@/libs/pieceScheduling'
 import { allocatedByProduct, freeUnpicked } from '@/libs/shipments'
 import Shipment from '@/db/models/Shipment'
+import { isSpecial } from '@/utils/specialSku'
 
 // Changing an Order's lines after it exists: quantities, removing and
 // adding products, splitting some of it off into a new Order, combining
 // Orders, and deleting them. Each keeps an Order's Pieces in step with
 // its lines - one Piece per unit of a production item (finished goods
 // and kits - see makesPieces()), none for supplies and bases sold as-is.
+// A product has one line per Order, except a Special SKU, whose lines are
+// kept apart (utils/specialSku.js); Pieces and Shipments still go by
+// product, so they follow the total of its lines.
 // Each runs in its own transaction and throws an Error a person can read.
 
 // How far along a Piece is, whichever sequence (kit or finished) its product follows
@@ -58,34 +62,27 @@ export function joinDescriptions( descriptions )
   return distinct.length ? distinct.join( '\n' ) : null
 }
 
-// The Order's lines as {product, quantity, description}, one per product
-// (duplicate rows - possible from hand entry - are summed, their
-// descriptions joined).
+// The Order's lines, oldest first: [{row, product, quantity}].
 async function linesOf( orderId, transaction )
 {
-  const rows = await OrderProduct.findAll( {where: {orderId}, transaction} )
+  const rows = await OrderProduct.findAll( {where: {orderId}, order: [['id', 'ASC']], transaction} )
   const products = rows.length ? await Product.findAll( {where: {id: rows.map( r => r.productId )}, attributes: ['id', 'sku', 'name', 'type'], transaction} ) : []
   const byId = new Map( products.map( p => [p.id, p] ) )
-  const lines = new Map()
 
-  for( const row of rows )
-  {
-    const line = lines.get( row.productId ) ?? {product: byId.get( row.productId ), quantity: 0, description: null}
-
-    line.quantity += Number( row.quantity ?? 0 )
-    line.description = joinDescriptions( [line.description, row.description] )
-    lines.set( row.productId, line )
-  }
-
-  return lines
+  return rows.map( row => ({row, product: byId.get( row.productId ), quantity: Number( row.quantity ?? 0 )}) )
 }
 
-async function lineDescription( orderId, productId, transaction )
+async function lineOf( orderId, lineId, transaction )
 {
-  const rows = await OrderProduct.findAll( {where: {orderId, productId}, attributes: ['description'], transaction} )
+  const line = (await linesOf( orderId, transaction )).find( l => l.row.id === Number( lineId ) )
 
-  return joinDescriptions( rows.map( r => r.description ) )
+  if( !line )
+    throw new Error( 'That line isn\'t on this order any more' )
+
+  return line
 }
+
+const sumOf = lines => lines.reduce( (n, l) => n + l.quantity, 0 )
 
 // Makes room for `amount` more of a product to be off the Order's
 // Shipments, taking it off their unpicked, unpacked lines (freeUnpicked())
@@ -105,22 +102,16 @@ async function unship( orderId, product, amount, transaction )
   }
 }
 
-// Sets one product's quantity on an Order (0 removes the line), adding
-// Design-phase Pieces or removing the least advanced ones to match. Going
-// below what's on its Shipments takes the difference off their unpicked
-// parts first; what's picked or packed has to stay.
-async function setLine( orderId, product, quantity, transaction )
+// After a product's lines changed, brings its Shipments and Pieces in step
+// with their new total: adds Design-phase Pieces or removes the least
+// advanced ones. Going below what's on its Shipments takes the difference
+// off their unpicked parts first; what's picked or packed has to stay.
+async function syncProduct( orderId, product, transaction )
 {
+  const quantity = sumOf( (await linesOf( orderId, transaction )).filter( l => l.product.id === product.id ) )
   const shipping = (await allocatedByProduct( orderId, transaction )).get( product.id ) ?? 0
 
   await unship( orderId, product, shipping - quantity, transaction )
-
-  const description = await lineDescription( orderId, product.id, transaction )
-
-  await OrderProduct.destroy( {where: {orderId, productId: product.id}, transaction} )
-
-  if( quantity > 0 )
-    await OrderProduct.create( {orderId, productId: product.id, quantity, description}, {transaction} )
 
   const pieces = await Piece.findAll( {where: {orderId, productId: product.id}, transaction} )
   const wanted = makesPieces( product ) ? quantity : 0
@@ -135,48 +126,49 @@ async function setLine( orderId, product, quantity, transaction )
     await Piece.bulkCreate( Array.from( {length: wanted - pieces.length}, () => ({orderId, productId: product.id, phase: 'Design'}) ), {transaction} )
 }
 
-export async function setOrderLineQuantity( orderId, productId, quantity )
+export async function setOrderLineQuantity( orderId, lineId, quantity )
 {
   return sequelize.transaction( async transaction => {
     await lockOrder( orderId, transaction )
 
-    const product = await Product.findByPk( productId, {transaction} )
+    const {row, product} = await lineOf( orderId, lineId, transaction )
 
-    await setLine( orderId, product, checkQuantity( product, quantity ), transaction )
+    await row.update( {quantity: checkQuantity( product, quantity )}, {transaction} )
+    await syncProduct( orderId, product, transaction )
   } )
 }
 
 // Sets what a line's description says (blank clears it).
-export async function setOrderLineDescription( orderId, productId, description )
+export async function setOrderLineDescription( orderId, lineId, description )
 {
   return sequelize.transaction( async transaction => {
     await lockOrder( orderId, transaction )
 
+    const {row} = await lineOf( orderId, lineId, transaction )
     const text = typeof description === 'string' ? description.trim() : ''
-    const [count] = await OrderProduct.update( {description: text || null}, {where: {orderId, productId}, transaction} )
 
-    if( !count )
-      throw new Error( 'That product isn\'t on this order' )
+    await row.update( {description: text || null}, {transaction} )
   } )
 }
 
-export async function removeOrderLines( orderId, productIds )
+export async function removeOrderLines( orderId, lineIds )
 {
   return sequelize.transaction( async transaction => {
     await lockOrder( orderId, transaction )
 
-    const allocated = await allocatedByProduct( orderId, transaction )
+    const ids = new Set( lineIds.map( Number ) )
+    const removing = (await linesOf( orderId, transaction )).filter( l => ids.has( l.row.id ) )
+    const products = new Map( removing.map( l => [l.product.id, l.product] ) )
 
-    for( const id of productIds )
-      if( allocated.get( Number( id ) ) )
-        await unship( orderId, await Product.findByPk( id, {transaction} ) ?? {id: Number( id )}, allocated.get( Number( id ) ), transaction )
+    await OrderProduct.destroy( {where: {orderId, id: removing.map( l => l.row.id )}, transaction} )
 
-    await OrderProduct.destroy( {where: {orderId, productId: productIds}, transaction} )
-    await Piece.destroy( {where: {orderId, productId: productIds}, transaction} )
+    for( const product of products.values() )
+      await syncProduct( orderId, product, transaction )
   } )
 }
 
-// Adds a product, or more of one already on the Order.
+// Adds a product, or more of one already on the Order - but always a new
+// line for a Special SKU.
 export async function addOrderLine( orderId, productId, quantity )
 {
   return sequelize.transaction( async transaction => {
@@ -187,13 +179,19 @@ export async function addOrderLine( orderId, productId, quantity )
     if( !product )
       throw new Error( 'Choose a product' )
 
-    const existing = (await linesOf( orderId, transaction )).get( product.id )?.quantity ?? 0
+    const adding = checkQuantity( product, quantity )
+    const existing = isSpecial( product ) ? null : (await linesOf( orderId, transaction )).find( l => l.product.id === product.id )
 
-    await setLine( orderId, product, existing + checkQuantity( product, quantity ), transaction )
+    if( existing )
+      await existing.row.update( {quantity: existing.quantity + adding}, {transaction} )
+    else
+      await OrderProduct.create( {orderId, productId: product.id, quantity: adding}, {transaction} )
+
+    await syncProduct( orderId, product, transaction )
   } )
 }
 
-// Moves `moves` ([{productId, quantity}]) to a new Order with the same
+// Moves `moves` ([{lineId, quantity}]) to a new Order with the same
 // customer, dates and Channel Orders. Moved production items take their
 // most advanced Pieces along (what's nearly done ships first). Something
 // must move and something must stay, so an Order of a single unit can't
@@ -204,27 +202,39 @@ export async function splitOrder( orderId, moves )
     const order = await lockOrder( orderId, transaction )
     const lines = await linesOf( orderId, transaction )
     const allocated = await allocatedByProduct( orderId, transaction )
-    const units = [...lines.values()].reduce( (n, l) => n + l.quantity, 0 )
+    const units = sumOf( lines )
 
     if( units <= 1 )
       throw new Error( 'An order of a single item can\'t be split' )
 
     const moving = (moves ?? [])
-      .map( m => ({line: lines.get( Number( m.productId ) ), quantity: Number( m.quantity )}) )
+      .map( m => ({line: lines.find( l => l.row.id === Number( m.lineId ) ), quantity: Number( m.quantity )}) )
       .filter( m => m.quantity > 0 )
+
+    const movingByProduct = new Map()   // product id -> {product, quantity}, over all its lines
 
     for( const {line, quantity} of moving )
     {
       if( !line )
-        throw new Error( 'That product isn\'t on this order' )
+        throw new Error( 'That line isn\'t on this order any more' )
 
       checkQuantity( line.product, quantity )
 
       if( quantity > line.quantity )
         throw new Error( `${what( line.product )}: only ${line.quantity} on this order` )
 
-      // What isn't free comes off its Shipments' unpicked parts first
-      await unship( orderId, line.product, quantity - (line.quantity - (allocated.get( line.product.id ) ?? 0)), transaction )
+      const total = movingByProduct.get( line.product.id ) ?? {product: line.product, quantity: 0}
+
+      total.quantity += quantity
+      movingByProduct.set( line.product.id, total )
+    }
+
+    // What isn't free comes off its Shipments' unpicked parts first
+    for( const {product, quantity} of movingByProduct.values() )
+    {
+      const onOrder = sumOf( lines.filter( l => l.product.id === product.id ) )
+
+      await unship( orderId, product, quantity - (onOrder - (allocated.get( product.id ) ?? 0)), transaction )
     }
 
     const moved = moving.reduce( (n, m) => n + m.quantity, 0 )
@@ -246,15 +256,16 @@ export async function splitOrder( orderId, moves )
 
     for( const {line, quantity} of moving )
     {
-      const {product} = line
-
-      await OrderProduct.destroy( {where: {orderId, productId: product.id}, transaction} )
-
       if( line.quantity - quantity > 0 )
-        await OrderProduct.create( {orderId, productId: product.id, quantity: line.quantity - quantity, description: line.description}, {transaction} )
+        await line.row.update( {quantity: line.quantity - quantity}, {transaction} )
+      else
+        await line.row.destroy( {transaction} )
 
-      await OrderProduct.create( {orderId: created.id, productId: product.id, quantity, description: line.description}, {transaction} )
+      await OrderProduct.create( {orderId: created.id, productId: line.product.id, quantity, description: line.row.description}, {transaction} )
+    }
 
+    for( const {product, quantity} of movingByProduct.values() )
+    {
       if( makesPieces( product ) )
       {
         const pieces = await Piece.findAll( {where: {orderId, productId: product.id, shipmentId: null}, transaction} )
@@ -277,7 +288,7 @@ export async function splitOrder( orderId, moves )
 }
 
 // Merges Orders of one customer into the oldest (lowest id): its lines
-// summed per product, every Piece, Shipment and Channel Order moved to
+// summed per product (a Special SKU's kept apart), every Piece, Shipment and Channel Order moved to
 // it; the earliest order date and earliest promised date kept. The
 // others are deleted. -> the surviving Order's id.
 export async function combineOrders( orderIds )
@@ -304,19 +315,33 @@ export async function combineOrders( orderIds )
     const [survivor, ...others] = orders
     const otherIds = others.map( o => o.id )
 
-    // Lines: sum per product across all of them, onto the survivor, their descriptions joined
-    const totals = new Map()
+    // Lines: onto the survivor, summed per product across all of them with
+    // their descriptions joined - except a Special SKU's, kept as they are
+    const totals = new Map()   // product id -> {row, quantity, descriptions}, all put in `row`
+    const merged = []   // ids of the rows summed into another
 
     for( const order of orders )
-      for( const [productId, line] of await linesOf( order.id, transaction ) )
+      for( const {row, product, quantity} of await linesOf( order.id, transaction ) )
       {
-        const total = totals.get( productId ) ?? {quantity: 0, description: null}
+        const total = isSpecial( product ) ? null : totals.get( product.id )
 
-        totals.set( productId, {quantity: total.quantity + line.quantity, description: joinDescriptions( [total.description, line.description] )} )
+        if( total )
+        {
+          total.quantity += quantity
+          total.descriptions.push( row.description )
+          merged.push( row.id )
+        }
+        else if( !isSpecial( product ) )
+          totals.set( product.id, {row, quantity, descriptions: [row.description]} )
       }
 
-    await OrderProduct.destroy( {where: {orderId: ids}, transaction} )
-    await OrderProduct.bulkCreate( [...totals].map( ([productId, {quantity, description}]) => ({orderId: survivor.id, productId, quantity, description}) ), {transaction} )
+    for( const {row, quantity, descriptions} of totals.values() )
+      await row.update( {quantity, description: joinDescriptions( descriptions )}, {transaction} )
+
+    if( merged.length )
+      await OrderProduct.destroy( {where: {id: merged}, transaction} )
+
+    await OrderProduct.update( {orderId: survivor.id}, {where: {orderId: otherIds}, transaction} )
 
     await Piece.update( {orderId: survivor.id}, {where: {orderId: otherIds}, transaction} )
     await sequelize.query( 'UPDATE Shipments SET orderId = ? WHERE orderId IN (?)', {replacements: [survivor.id, otherIds], transaction} )

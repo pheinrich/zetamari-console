@@ -4,9 +4,13 @@ import sequelize from '@/db/sequelize.js'
 import Product from '@/db/models/Product'
 import Order from '@/db/models/Order'
 
+// One line of an Order. A product has one line per Order, except a Special
+// SKU, which can have several (utils/specialSku.js) - hence the id, and
+// `unique: false` below.
 const OrderProduct = sequelize.define(
   'OrderProduct',
   {
+    id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
     orderId: { type: DataTypes.INTEGER, references: { model: Order, key: 'id' } },
     productId: { type: DataTypes.INTEGER, references: { model: Product, key: 'id' } },
     quantity: { type: DataTypes.FLOAT, defaultValue: 1 },
@@ -15,17 +19,6 @@ const OrderProduct = sequelize.define(
     description: { type: DataTypes.TEXT },
   },
   {
-    // No surrogate id column exists on the real OrderProducts table (see
-    // 20250311024228-initdb.js) - Sequelize otherwise assumes one by
-    // default and silently includes it in every generated SELECT, which
-    // only throws ("Unknown column 'id' in 'field list'") the moment
-    // something actually queries this model without restricting
-    // `attributes` first. Found live via readOrder()/readOrders() - the
-    // first code ever to read OrderProduct rows back (customer.js's
-    // readCustomerOrders() has the same latent bug, dormant only
-    // because Orders was empty until now - see that function's grouped
-    // count query).
-    id: false,
     timestamps: false,
   })
 
@@ -37,7 +30,7 @@ const OrderProduct = sequelize.define(
 // includes both spellings on OrderProduct.create()/.save(), and MySQL
 // treats column names case-insensitively - producing "Column 'orderId'
 // specified twice" the moment anything actually creates a row.
-Order.belongsToMany( Product, { through: OrderProduct, foreignKey: 'orderId', otherKey: 'productId' } )
-Product.belongsToMany( Order, { through: OrderProduct, foreignKey: 'productId', otherKey: 'orderId' } )
+Order.belongsToMany( Product, { through: { model: OrderProduct, unique: false }, foreignKey: 'orderId', otherKey: 'productId' } )
+Product.belongsToMany( Order, { through: { model: OrderProduct, unique: false }, foreignKey: 'productId', otherKey: 'orderId' } )
 
 export default OrderProduct

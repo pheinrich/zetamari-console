@@ -38,7 +38,8 @@ const SAVE_DELAY = 400
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 const withCount = (label, n) => n ? `${label} (${n})` : label
 
-// Pieces past Design that cutting a line to `quantity` would delete -
+// Pieces past Design that cutting a line's product to `quantity` on the
+// whole Order would delete -
 // the least advanced go first (libs/orderLines.js), Design ones before any.
 function startedLost( line, quantity )
 {
@@ -70,8 +71,8 @@ export default function OrderLinesTable( {order, products} )
   const confirm = useConfirm()
   const [isPending, startTransition] = useTransition()
   const [selected, setSelected] = useState( new Set() )
-  const [drafts, setDrafts] = useState( {} )   // productId -> quantity stepped or typed, not yet saved
-  const saveTimers = useRef( {} )   // productId -> pending save
+  const [drafts, setDrafts] = useState( {} )   // line id -> quantity stepped or typed, not yet saved
+  const saveTimers = useRef( {} )   // line id -> pending save
   const [addKey, setAddKey] = useState( 0 )   // bumped to reset the add row after each add
   const [splitting, setSplitting] = useState( false )
 
@@ -80,21 +81,21 @@ export default function OrderLinesTable( {order, products} )
 
   // A refresh brings new lines: drop drafts and selections that no longer apply
   useEffect( () => {
-    const ids = new Set( lines.map( l => l.productId ) )
+    const ids = new Set( lines.map( l => l.id ) )
 
     setDrafts( {} )
     setSelected( prev => new Set( [...prev].filter( id => ids.has( id ) ) ) )
   }, [lines] )
 
-  const selectedLines = lines.filter( l => selected.has( l.productId ) )
+  const selectedLines = lines.filter( l => selected.has( l.id ) )
   const canSplit = order.unitCount > 1 && selectedLines.length > 0
 
-  function toggle( productId )
+  function toggle( lineId )
   {
     setSelected( prev => {
       const next = new Set( prev )
 
-      next.has( productId ) ? next.delete( productId ) : next.add( productId )
+      next.has( lineId ) ? next.delete( lineId ) : next.add( lineId )
 
       return next
     } )
@@ -102,7 +103,7 @@ export default function OrderLinesTable( {order, products} )
 
   function toggleAll()
   {
-    setSelected( selected.size === lines.length ? new Set() : new Set( lines.map( l => l.productId ) ) )
+    setSelected( selected.size === lines.length ? new Set() : new Set( lines.map( l => l.id ) ) )
   }
 
   // Runs a server action, then reports and refreshes
@@ -124,10 +125,10 @@ export default function OrderLinesTable( {order, products} )
   // Saves a line's quantity once it stops changing for SAVE_DELAY
   function scheduleQuantity( line, quantity )
   {
-    clearTimeout( saveTimers.current[line.productId] )
+    clearTimeout( saveTimers.current[line.id] )
 
-    saveTimers.current[line.productId] = setTimeout( () => {
-      delete saveTimers.current[line.productId]
+    saveTimers.current[line.id] = setTimeout( () => {
+      delete saveTimers.current[line.id]
       commitQuantity( line, quantity )
     }, SAVE_DELAY )
   }
@@ -135,29 +136,34 @@ export default function OrderLinesTable( {order, products} )
   async function commitQuantity( line, quantity )
   {
     if( quantity === null || quantity === Number( line.quantity ) )
-      return setDrafts( d => ({...d, [line.productId]: undefined}) )
+      return setDrafts( d => ({...d, [line.id]: undefined}) )
 
     if( quantity === 0 )
       return remove( [line] )
 
-    const lost = startedLost( line, quantity )
+    const lost = startedLost( line, line.productQuantity - Number( line.quantity ) + quantity )
 
     if( lost && !await confirm( `Cutting ${line.Product?.name} to ${quantity} deletes ${plural( lost, 'piece' )} already past Design. Continue?`, {confirmText: 'Cut', destructive: true} ) )
-      return setDrafts( d => ({...d, [line.productId]: undefined}) )
+      return setDrafts( d => ({...d, [line.id]: undefined}) )
 
-    act( () => setOrderLineQuantity( order.id, line.productId, quantity ) )
+    act( () => setOrderLineQuantity( order.id, line.id, quantity ) )
   }
 
   async function remove( toRemove )
   {
-    const lost = toRemove.reduce( (n, l) => n + startedLost( l, 0 ), 0 )
+    const removing = new Map()   // product id -> {line, quantity}, over all its lines being removed
+
+    for( const line of toRemove )
+      removing.set( line.productId, {line, quantity: (removing.get( line.productId )?.quantity ?? 0) + Number( line.quantity )} )
+
+    const lost = [...removing.values()].reduce( (n, r) => n + startedLost( r.line, r.line.productQuantity - r.quantity ), 0 )
     const names = toRemove.length === 1 ? toRemove[0].Product?.name : plural( toRemove.length, 'product' )
     const message = `Remove ${names} from Order #${order.id}?${lost ? ` ${plural( lost, 'piece' )} already past Design will be deleted.` : ''}`
 
     if( !await confirm( message, {confirmText: 'Remove', destructive: true} ) )
       return setDrafts( {} )
 
-    act( () => removeOrderLines( order.id, toRemove.map( l => l.productId ) ), `Removed ${names}` )
+    act( () => removeOrderLines( order.id, toRemove.map( l => l.id ) ), `Removed ${names}` )
   }
 
   return (
@@ -219,17 +225,16 @@ export default function OrderLinesTable( {order, products} )
             )}
             {sorted.map( line => (
 
-              // OrderProduct has no id column (see its model) - one row per product
               <tr
-                key={line.productId}
+                key={line.id}
                 className='cursor-pointer hover:bg-actionHover'
-                onClick={e => !e.target.closest( 'a, button, input, label' ) && toggle( line.productId )}
+                onClick={e => !e.target.closest( 'a, button, input, label' ) && toggle( line.id )}
               >
                 <td className='is-[1%]'>
                   <Checkbox
                     size='small'
-                    checked={selected.has( line.productId )}
-                    onChange={() => toggle( line.productId )}
+                    checked={selected.has( line.id )}
+                    onChange={() => toggle( line.id )}
                     inputProps={{'aria-label': 'Select product'}}
                   />
                 </td>
@@ -239,15 +244,15 @@ export default function OrderLinesTable( {order, products} )
                   <LineDescriptionField
                     value={line.description ?? line.Product?.description}
                     disabled={isPending}
-                    onCommit={text => act( () => setOrderLineDescription( order.id, line.productId, text ) )}
+                    onCommit={text => act( () => setOrderLineDescription( order.id, line.id, text ) )}
                   />
                 </td>
                 <td>
                   <QuantitySpinner
-                    value={drafts[line.productId] ?? Number( line.quantity )}
+                    value={drafts[line.id] ?? Number( line.quantity )}
                     units={line.Product?.units}
                     whole={line.makesPieces}
-                    onValueChange={n => setDrafts( d => ({...d, [line.productId]: n}) )}
+                    onValueChange={n => setDrafts( d => ({...d, [line.id]: n}) )}
                     onValueCommitted={n => scheduleQuantity( line, n )}
                   />
                 </td>
@@ -323,7 +328,7 @@ const LINE_SORTS = {
   quantity: l => Number( l.quantity ),
   stock: l => {
     if( l.makesPieces )
-      return Math.min( 1, (l.phaseCounts.Ready ?? 0) / Math.max( 1, Number( l.quantity ) ) )
+      return Math.min( 1, (l.phaseCounts.Ready ?? 0) / Math.max( 1, l.productQuantity ) )
 
     if( !l.stock?.tracked )
       return 2
@@ -350,13 +355,16 @@ function StockChip( {stock} )
 }
 
 // A built product's Pieces that are Ready, against its quantity - colored
-// like StockChip: all there, none, or some.
+// like StockChip: all there, none, or some. Pieces go by product, so
+// lines sharing one (Special SKUs) each show the Order's count of it.
 function ReadyChip( {line} )
 {
   const ready = line.phaseCounts.Ready ?? 0
-  const color = ready >= Number( line.quantity ) ? 'success' : ready > 0 ? 'warning' : 'error'
+  const color = ready >= line.productQuantity ? 'success' : ready > 0 ? 'warning' : 'error'
 
-  return <Chip size='small' variant='tonal' color={color} label={`${ready} ready`} />
+  const shared = line.productQuantity > Number( line.quantity )
+
+  return <Chip size='small' variant='tonal' color={color} label={shared ? `${ready} of ${line.productQuantity} ready` : `${ready} ready`} />
 }
 
 // When a row's Pieces are spread over several phases: a button opening
@@ -557,24 +565,24 @@ function SplitDialog( {open, order, lines, onClose, onSplit, disabled} )
     if( !open )
       return
 
-    const initial = Object.fromEntries( lines.map( l => [l.productId, String( l.quantity )] ) )
+    const initial = Object.fromEntries( lines.map( l => [l.id, String( l.quantity )] ) )
     const total = lines.reduce( (n, l) => n + Number( l.quantity ), 0 )
     const last = lines.at( -1 )
 
     if( last && total >= order.unitCount )
-      initial[last.productId] = String( Math.max( 0, Number( last.quantity ) - 1 ) )
+      initial[last.id] = String( Math.max( 0, Number( last.quantity ) - 1 ) )
 
     setMoving( initial )
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open] )
 
-  const moves = lines.map( l => ({productId: l.productId, quantity: Number( moving[l.productId] || 0 )}) )
+  const moves = lines.map( l => ({lineId: l.id, quantity: Number( moving[l.id] || 0 )}) )
   const moved = moves.reduce( (n, m) => n + m.quantity, 0 )
 
   const problem = useMemo( () => {
     for( const line of lines )
     {
-      const n = Number( moving[line.productId] || 0 )
+      const n = Number( moving[line.id] || 0 )
 
       if( n < 0 || n > Number( line.quantity ) )
         return `${line.Product?.name}: move between 0 and ${line.quantity}`
@@ -603,15 +611,18 @@ function SplitDialog( {open, order, lines, onClose, onSplit, disabled} )
           <thead><tr><th>Product</th><th>On order</th><th>Move</th></tr></thead>
           <tbody>
             {lines.map( line => (
-              <tr key={line.productId}>
-                <td className='whitespace-normal'>{line.Product?.name}</td>
+              <tr key={line.id}>
+                <td className='whitespace-normal'>
+                  {line.Product?.name}
+                  {line.description && <Typography variant='body2' color='text.secondary' className='whitespace-pre-wrap'>{line.description}</Typography>}
+                </td>
                 <td>{line.quantity}</td>
                 <td>
                   <TextField
                     size='small'
                     type='number'
-                    value={moving[line.productId] ?? ''}
-                    onChange={e => setMoving( m => ({...m, [line.productId]: e.target.value}) )}
+                    value={moving[line.id] ?? ''}
+                    onChange={e => setMoving( m => ({...m, [line.id]: e.target.value}) )}
                     slotProps={{
                       htmlInput: {min: 0, max: line.quantity, step: line.makesPieces ? 1 : 'any', 'aria-label': 'Quantity to move'},
                       input: unitInputProps( line.Product?.units || 'each' ),

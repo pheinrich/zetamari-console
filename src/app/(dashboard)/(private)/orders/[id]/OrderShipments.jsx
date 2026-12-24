@@ -85,8 +85,7 @@ export default function OrderShipments( {order} )
     } )
   }, [order] )
 
-  const allocated = order.fulfillment.allocated
-  const left = order.lines.reduce( (n, l) => n + Math.max( 0, Number( l.quantity ) - (allocated[l.productId] ?? 0) ), 0 )
+  const left = order.fulfillment.unallocated
 
   const status = (
     <>

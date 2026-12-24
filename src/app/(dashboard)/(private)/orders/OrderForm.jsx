@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useRouter } from 'next/navigation'
 
@@ -23,6 +23,7 @@ import Autocomplete from '@mui/material/Autocomplete'
 import { useFormSubmit } from '@/utils/formSubmitHook'
 import { createOrder } from '@/db/actions/order'
 import { customerFullName } from '@/utils/customerName'
+import { isSpecial } from '@/utils/specialSku'
 import DateField from '@/components/DateField'
 import tableStyles from '@core/styles/table.module.css'
 import { AddLineRow, LineDescriptionField, ProductCell, QuantitySpinner } from './[id]/OrderLinesTable'
@@ -40,7 +41,8 @@ const schema = z.object({
 // Minimal order-intake form: Customer, products, and an optional Promised
 // Date. Products are listed and added the way an Order's page does it
 // (OrderLinesTable.jsx): a row always at the foot adds one (adding a
-// product already listed adds to its quantity), quantities edit in place,
+// product already listed adds to its quantity, unless it's a Special SKU:
+// each of those is a line of its own - utils/specialSku.js), quantities edit in place,
 // and a row's delete button removes it. See CONTEXT.md's Piece entry -
 // this is the one place a Piece gets its start: createOrder() (db/
 // actions/order.js) spawns one Piece per unit of quantity submitted
@@ -54,7 +56,8 @@ export default function OrderForm( {customerOptions, productOptions} )
   const router = useRouter()
   const [customer, setCustomer] = useState( null )
   const [promisedDate, setPromisedDate] = useState( '' )
-  const [lines, setLines] = useState( [] )   // [{product, quantity}], one per product
+  const [lines, setLines] = useState( [] )   // [{key, product, quantity, description}]
+  const nextKey = useRef( 0 )
   const [addKey, setAddKey] = useState( 0 )   // bumped to reset the add row after each add
 
   const { handleSubmit, loading, errors, success } = useFormSubmit({
@@ -69,29 +72,31 @@ export default function OrderForm( {customerOptions, productOptions} )
       router.push( '/orders' )
   }, [success, router] )
 
-  // A product already listed gets the quantity added to it, as on an Order's page
+  // A product already listed (but for a Special SKU) gets the quantity added to it, as on an Order's page
   function addLine( product, quantity )
   {
-    setLines( prev => prev.some( l => l.product.id === product.id )
+    const key = nextKey.current++
+
+    setLines( prev => !isSpecial( product ) && prev.some( l => l.product.id === product.id )
       ? prev.map( l => l.product.id === product.id ? {...l, quantity: (Number( l.quantity ) || 0) + quantity} : l )
-      : [...prev, {product, quantity}] )
+      : [...prev, {key, product, quantity}] )
 
     setAddKey( k => k + 1 )
   }
 
-  function setQuantity( productId, quantity )
+  function setQuantity( key, quantity )
   {
-    setLines( prev => prev.map( l => l.product.id === productId ? {...l, quantity} : l ) )
+    setLines( prev => prev.map( l => l.key === key ? {...l, quantity} : l ) )
   }
 
-  function setDescription( productId, description )
+  function setDescription( key, description )
   {
-    setLines( prev => prev.map( l => l.product.id === productId ? {...l, description} : l ) )
+    setLines( prev => prev.map( l => l.key === key ? {...l, description} : l ) )
   }
 
-  function removeLine( productId )
+  function removeLine( key )
   {
-    setLines( prev => prev.filter( l => l.product.id !== productId ) )
+    setLines( prev => prev.filter( l => l.key !== key ) )
   }
 
   return (
@@ -158,7 +163,7 @@ export default function OrderForm( {customerOptions, productOptions} )
           <Card>
             <CardHeader title='Products' subheader={lines.length ? `${lines.length} ${lines.length === 1 ? 'product' : 'products'}` : undefined} />
             {lines.map( (line, index) => (
-              <span key={line.product.id}>
+              <span key={line.key}>
                 <input type='hidden' name={`lines[${index}][productId]`} value={line.product.id} />
                 <input type='hidden' name={`lines[${index}][quantity]`} value={line.quantity} />
                 <input type='hidden' name={`lines[${index}][description]`} value={line.description ?? ''} />
@@ -180,18 +185,18 @@ export default function OrderForm( {customerOptions, productOptions} )
                     <tr><td colSpan={5} className='text-center'>No products yet</td></tr>
                   )}
                   {lines.map( line => (
-                    <tr key={line.product.id}>
+                    <tr key={line.key}>
                       <td />
                       <td className='min-is-[240px] max-is-[560px] whitespace-normal'>
                         <ProductCell product={line.product} description={false} />
-                        <LineDescriptionField value={line.description ?? line.product.description} onChange={text => setDescription( line.product.id, text )} />
+                        <LineDescriptionField value={line.description ?? line.product.description} onChange={text => setDescription( line.key, text )} />
                       </td>
                       <td>
                         <QuantitySpinner
                           value={line.quantity === '' ? null : Number( line.quantity )}
                           units={line.product.units}
                           whole={line.product.makesPieces}
-                          onValueChange={n => setQuantity( line.product.id, n === null ? '' : n )}
+                          onValueChange={n => setQuantity( line.key, n === null ? '' : n )}
                         />
                       </td>
                       <td>
@@ -201,7 +206,7 @@ export default function OrderForm( {customerOptions, productOptions} )
                       </td>
                       <td>
                         <Tooltip title='Remove from order'>
-                          <IconButton size='small' onClick={() => removeLine( line.product.id )}>
+                          <IconButton size='small' onClick={() => removeLine( line.key )}>
                             <i className='ri-delete-bin-7-line text-[22px] text-textSecondary' />
                           </IconButton>
                         </Tooltip>
