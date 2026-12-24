@@ -436,9 +436,9 @@ export function ProductCell( {product, sku = true, description = true} )
 }
 
 // What this order wants of a line's product, beyond the product's own
-// description - typed in place under it, and committed on leaving the box
-// (Enter alone does too; Shift+Enter starts a new line). Escape puts back
-// what was there.
+// description - typed in place under it, over as many lines as it takes
+// (Enter starts a new one), and committed on leaving the box or with
+// Cmd/Ctrl+Enter. Escape puts back what was there.
 export function LineDescriptionField( {value, onCommit, onChange, disabled} )
 {
   const [text, setText] = useState( value ?? '' )
@@ -467,7 +467,7 @@ export function LineDescriptionField( {value, onCommit, onChange, disabled} )
       }}
       onBlur={commit}
       onKeyDown={e => {
-        if( e.key === 'Enter' && !e.shiftKey && onCommit )
+        if( e.key === 'Enter' && (e.metaKey || e.ctrlKey) && onCommit )
         {
           e.preventDefault()
           e.currentTarget.querySelector( 'textarea' )?.blur()
