@@ -34,7 +34,8 @@ function Field( {label, children} )
 // "Product" is the console Product the line matched (by SKU or Product
 // Alias, or by hand), with a picker to match it while the order is new,
 // and the channel's description beneath it. A class-seat line (a class
-// bought on Squarespace) is matched to a Live Class instead.
+// bought on Squarespace) is matched to a Live Class instead, and any other
+// line of a new Squarespace order can be, by hand.
 // Its server actions run here too: starting a QuickBooks document makes
 // several QuickBooks requests in a row.
 export const maxDuration = 60
@@ -43,7 +44,8 @@ export default async function ChannelOrderPage( {params} )
 {
   const {id} = await params
   const [order, products] = await Promise.all( [readChannelOrder( id ), readProductOptions()] )
-  const classes = order.Lines.some( l => l.classSeat ) ? await readLiveClassOptions( order.Lines.map( l => l.liveClassId ) ) : []
+  const canPickClass = order.channel === 'squarespace' && order.status === 'new'
+  const classes = canPickClass || order.Lines.some( l => l.classSeat ) ? await readLiveClassOptions( order.Lines.map( l => l.liveClassId ) ) : []
   const shipTo = addressLines( order.shipTo )
   const shipBy = channelOrderShipDate( order )
   const emailErrors = [...new Set( order.emails.map( e => e.error ).filter( Boolean ) )]
@@ -158,7 +160,7 @@ export default async function ChannelOrderPage( {params} )
                     <td className='min-is-[240px] max-is-[560px] whitespace-normal'>
                       {line.classSeat
                         ? <LineClassPicker line={line} classes={classes} editable={order.status === 'new'} />
-                        : <LineProductPicker line={line} products={products} editable={order.status !== 'dismissed'} />}
+                        : <LineProductPicker line={line} products={products} classes={canPickClass ? classes : []} editable={order.status !== 'dismissed'} />}
                       {line.description && (
                         <Typography variant='body2' color='text.secondary' className='break-words whitespace-pre-wrap mbs-1'>{line.description}</Typography>
                       )}

@@ -18,6 +18,7 @@ import Tooltip from '@mui/material/Tooltip'
 
 import { matchChannelOrderLine } from '@/db/actions/channelOrder'
 import { suggestProducts } from '@/libs/channelOrders/suggest'
+import LineClassPicker from './LineClassPicker'
 import NewProductDialog from './NewProductDialog'
 
 // Always offered last, whatever's typed: nothing in the catalog fits.
@@ -48,7 +49,9 @@ const group = o => o.create ? 'Not listed' : o.suggested ? 'Suggested' : 'All pr
 // every other unmatched line now. "Create a new product…" makes one from
 // the line (NewProductDialog) and matches it. With `fill`, the picker takes
 // its cell's width (in a fixed-layout table) instead of a minimum of its own.
-export default function LineProductPicker( {line, products, editable, fill = false} )
+// With `classes`, "It's a class" matches the line to a Live Class instead,
+// for a class seat that wasn't recognized as one.
+export default function LineProductPicker( {line, products, classes = [], editable, fill = false} )
 {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -58,6 +61,7 @@ export default function LineProductPicker( {line, products, editable, fill = fal
   const [typed, setTyped] = useState( '' )
   const [creating, setCreating] = useState( false )
   const [listOpen, setListOpen] = useState( false )
+  const [asClass, setAsClass] = useState( false )
 
   // Suggestions first (grouped), then everything else - recomputed only while open
   const options = useMemo( () => {
@@ -100,6 +104,9 @@ export default function LineProductPicker( {line, products, editable, fill = fal
     setChoice( null )
     router.refresh()
   }
+
+  if( asClass )
+    return <LineClassPicker line={line} classes={classes} editable={editable} startEditing onCancel={() => setAsClass( false )} />
 
   if( !editing )
     return (
@@ -157,6 +164,7 @@ export default function LineProductPicker( {line, products, editable, fill = fal
       <div className='flex flex-wrap gap-2'>
         <Button size='small' variant='contained' disabled={!choice || isPending} onClick={() => save( choice.id )}>Match</Button>
         {line.Product && <Button size='small' color='warning' disabled={isPending} onClick={() => save( null )}>Unmatch</Button>}
+        {classes.length > 0 && <Button size='small' disabled={isPending} onClick={() => { setChoice( null ); setAsClass( true ) }}>It&apos;s a class</Button>}
         <Button size='small' color='secondary' disabled={isPending} onClick={() => { setEditing( false ); setChoice( null ) }}>Cancel</Button>
       </div>
       <NewProductDialog

@@ -21,11 +21,13 @@ import { matchChannelOrderLineClass } from '@/db/actions/channelOrder'
 // it's for, matched on arrival by the class's date, or "no class" - and,
 // while the order is under review, a picker of recent and upcoming
 // classes to match it by hand. Once accepted, how many seats it enrolled.
-export default function LineClassPicker( {line, classes, editable} )
+// LineProductPicker opens it (`startEditing`) for a line that wasn't
+// recognized as a class seat; `onCancel` goes back there.
+export default function LineClassPicker( {line, classes, editable, startEditing = false, onCancel} )
 {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
-  const [editing, setEditing] = useState( false )
+  const [editing, setEditing] = useState( startEditing )
   const [choice, setChoice] = useState( null )
   const current = classes.find( c => c.id === line.liveClassId )
 
@@ -78,7 +80,7 @@ export default function LineClassPicker( {line, classes, editable} )
       <div className='flex gap-2'>
         <Button size='small' variant='contained' disabled={!choice || isPending} onClick={() => save( choice.id )}>Match</Button>
         {line.liveClassId && <Button size='small' color='warning' disabled={isPending} onClick={() => save( null )}>Unmatch</Button>}
-        <Button size='small' color='secondary' disabled={isPending} onClick={() => { setEditing( false ); setChoice( null ) }}>Cancel</Button>
+        <Button size='small' color='secondary' disabled={isPending} onClick={() => { setEditing( false ); setChoice( null ); onCancel?.() }}>Cancel</Button>
       </div>
     </div>
   )

@@ -8,7 +8,9 @@ import Address from '@/db/models/Address'
 // Class seats sold through a sales channel. Squarespace sells Angie's
 // classes as products named
 //   "February 27-28  2027 | In-person Mosaic Mirror Class | Seattle, WA"
-// (date | title | place), each unit one seat. Such a line isn't a
+// (date | title | place), each unit one seat. The title may not say it's
+// a class ("April 9-11, 2027 | In-person | Seattle, WA"), so the leading
+// date and the shape are what tell. Such a line isn't a
 // Product: it's matched to the Live Class it's for, and accepting its
 // Channel Order enrolls the buyer (plus a seat per extra unit) as
 // LiveClassAttendees - see accept.js.
@@ -42,7 +44,7 @@ export function classSeat( description )
 {
   const parts = (description ?? '').split( '|' ).map( p => p.trim() )
 
-  if( parts.length < 3 || !parts.slice( 1 ).some( p => /\b(class|workshop|retreat)\b/i.test( p ) ) )
+  if( parts.length < 3 )
     return null
 
   const startDate = parseClassDate( parts[0] )
@@ -112,7 +114,8 @@ export async function findLiveClass( seat, transaction )
 
 // Live Classes to pick from for a class-seat line: those whose first
 // occurrence is no more than `pastDays` ago, soonest first, each with a
-// label like "Mirror - Sat, Feb 27, 2027 - Angie's Studio".
+// label like "CSMirror-20270227 - Mirror - Sat, Feb 27, 2027 - Angie's
+// Studio" (the SKU, if it has one, so it can be searched for).
 export async function liveClassOptions( {pastDays = 60, include = []} = {} )
 {
   const since = new Date( Date.now() - pastDays * 86400000 )
@@ -122,7 +125,7 @@ export async function liveClassOptions( {pastDays = 60, include = []} = {} )
     .map( c => ({c, start: c.BasicEvents.length ? Math.min( ...c.BasicEvents.map( e => +new Date( e.startDatetime ) ) ) : null}) )
     .filter( ({c, start}) => include.includes( c.id ) || (start !== null && start >= since) )
     .sort( (a, b) => (a.start ?? 0) - (b.start ?? 0) )
-    .map( ({c, start}) => ({id: c.id, label: liveClassLabel( c, start )}) )
+    .map( ({c, start}) => ({id: c.id, label: [c.sku, liveClassLabel( c, start )].filter( Boolean ).join( ' - ' )}) )
 }
 
 export function liveClassLabel( liveClass, start )
