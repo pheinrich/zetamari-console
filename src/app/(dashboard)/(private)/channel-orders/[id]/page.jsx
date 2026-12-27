@@ -160,7 +160,7 @@ export default async function ChannelOrderPage( {params} )
                         ? <LineClassPicker line={line} classes={classes} editable={order.status === 'new'} />
                         : <LineProductPicker line={line} products={products} editable={order.status !== 'dismissed'} />}
                       {line.description && (
-                        <Typography variant='body2' color='text.secondary' className='break-words mbs-1'>{line.description}</Typography>
+                        <Typography variant='body2' color='text.secondary' className='break-words whitespace-pre-wrap mbs-1'>{line.description}</Typography>
                       )}
                     </td>
                     <td>{line.quantity ?? '—'}</td>
