@@ -92,7 +92,7 @@ export default function ChannelOrderActions( {order} )
         toast.success( deleted ? `${deleted} deleted - back to review` : 'Back to review' )
 
         for( const doc of order.qbo.docs )
-          toast.warning( `QuickBooks ${QBO_LABELS[doc.type]} ${doc.docNumber} is still there - void or delete it in QuickBooks if it's no longer wanted`, {autoClose: false} )
+          toast.warning( `QuickBooks ${QBO_LABELS[doc.type]} ${doc.docNumber} is still there - if it's no longer wanted, delete it in QuickBooks, then unlink it here`, {autoClose: false} )
         router.refresh()
       }
     } )
@@ -113,6 +113,7 @@ export default function ChannelOrderActions( {order} )
         <Button variant='outlined' color='secondary' disabled={isPending} onClick={() => setStatus( 'dismissed' )} startIcon={<i className='ri-archive-line' />}>
           Dismiss
         </Button>
+        <QboDocLinks qbo={order.qbo} />
       </div>
     )
 
