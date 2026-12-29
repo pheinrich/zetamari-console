@@ -47,6 +47,7 @@ export default async function ChannelOrderPage( {params} )
   const canPickClass = order.channel === 'squarespace' && order.status === 'new'
   const classes = canPickClass || order.Lines.some( l => l.classSeat ) ? await readLiveClassOptions( order.Lines.map( l => l.liveClassId ) ) : []
   const shipTo = addressLines( order.shipTo )
+  const billTo = addressLines( order.billTo )
   const shipBy = channelOrderShipDate( order )
   const emailErrors = [...new Set( order.emails.map( e => e.error ).filter( Boolean ) )]
   const lineSum = order.Lines.reduce( (sum, l) => sum + Number( l.unitPrice ?? 0 ) * Number( l.quantity ?? 0 ), 0 )
@@ -121,6 +122,12 @@ export default async function ChannelOrderPage( {params} )
             {shipTo.length
               ? shipTo.map( (line, i) => <Typography key={i}>{line}</Typography> )
               : <Typography color='text.secondary'>No shipping address</Typography>}
+            {billTo.length > 0 && billTo.join( '\n' ) !== shipTo.join( '\n' ) && (
+              <>
+                <Typography className='mbs-2'><strong>Bill to:</strong></Typography>
+                {billTo.map( (line, i) => <Typography key={i}>{line}</Typography> )}
+              </>
+            )}
           </CardContent>
         </Card>
       </Grid>

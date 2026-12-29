@@ -55,6 +55,27 @@ export function classSeat( description )
   return {startDate, title: parts.slice( 1, -1 ).join( ' | ' ), city: parts.at( -1 ).split( ',' )[0].trim() || null}
 }
 
+// A looser reading, for a class named some other way ("PRIVATE WORKSHOP -
+// Dana's Group - February 5-6, 2027, Deposit ($142.50)"): the first date
+// anywhere in a description that says it's a class or workshop -> {startDate,
+// city: null}, else null. Too loose to call a line a class seat by itself
+// (a kit can mention a class), so it only counts on arrival, when a Live
+// Class starts that day - see ingest.js.
+export function possibleClassSeat( description )
+{
+  const text = (description ?? '').replace( /\s+/g, ' ' )
+
+  if( !/\b(class|workshop)\b/i.test( text ) )
+    return null
+
+  const month = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
+  const day = '\\d{1,2}(?:st|nd|rd|th)?'
+  const [found] = text.match( new RegExp( `\\b${month}\\.? ${day}(?: ?[-–] ?(?:${month}\\.? )?${day})?,? \\d{4}\\b`, 'i' ) ) ?? []
+  const startDate = parseClassDate( found )
+
+  return startDate && {startDate, city: null}
+}
+
 // Channel SKUs that are Live Classes' own (LiveClass.sku, e.g.
 // "CSMirror-20270227", matched ignoring case) -> Map( lowercased SKU ->
 // liveClassId ). A line with one is a seat in that class, whatever its

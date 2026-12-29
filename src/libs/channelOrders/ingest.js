@@ -12,7 +12,7 @@ import { fetchEtsyReceipt, withEtsyReceipt } from '@/libs/channelOrders/etsyApi'
 import { fetchFaireOrder, withFaireApiOrder } from '@/libs/channelOrders/faireApi'
 import { readForward } from '@/libs/channelOrders/forwarded'
 import { isPdf, orderPdfChannel, parseOrderPdf, readPdf } from '@/libs/channelOrders/pdf'
-import { classSeat, findLiveClass, liveClassIdsBySku } from '@/libs/channelOrders/classSeats'
+import { classSeat, findLiveClass, liveClassIdsBySku, possibleClassSeat } from '@/libs/channelOrders/classSeats'
 import { matchSkus } from '@/libs/channelOrders/matching'
 
 // Channels whose emails are completed from their own API: Faire's email
@@ -311,6 +311,7 @@ async function upsertChannelOrder( order, transaction, force = false )
     buyerPhone: order.buyer.phone,
     buyerExternalId: order.buyer.externalId,
     shipTo: order.shipTo,
+    billTo: order.billTo ?? null,
     linesComplete: order.linesComplete,
     expectedLineCount: order.expectedLineCount,
     subtotal: order.subtotal,
@@ -339,7 +340,7 @@ async function upsertChannelOrder( order, transaction, force = false )
   else
     channelOrder = await ChannelOrder.create( fields, {transaction} )
 
-  await replaceLines( channelOrder.id, order.lines, transaction )
+  await replaceLines( channelOrder.id, channelOrder.channel, order.lines, transaction )
 
   return {channelOrder, updated: true}
 }
@@ -347,8 +348,9 @@ async function upsertChannelOrder( order, transaction, force = false )
 // A Channel Order's lines, replaced wholesale, each matched to a Product
 // by exact SKU or a Product Alias (see matching.js) - or, for a class
 // seat, to the Live Class with its SKU, else the one on its date (see
-// classSeats.js).
-async function replaceLines( channelOrderId, lines, transaction )
+// classSeats.js). A line that no SKU matches, but which names a class or
+// workshop and a date, is matched when a Live Class starts that day.
+async function replaceLines( channelOrderId, channel, lines, transaction )
 {
   const productIdBySku = await matchSkus( lines.map( l => l.sku ), transaction )
   const classIdBySku = await liveClassIdsBySku( lines.map( l => l.sku ), transaction )
@@ -358,6 +360,8 @@ async function replaceLines( channelOrderId, lines, transaction )
   {
     const seat = classSeat( line.description )
     const classBySku = line.sku ? classIdBySku.get( line.sku.trim().toLowerCase() ) ?? null : null
+    const productBySku = !seat && !classBySku && line.sku ? productIdBySku.get( line.sku.trim().toLowerCase() ) ?? null : null
+    const dated = seat ?? (channel === 'squarespace' && !classBySku && !productBySku ? possibleClassSeat( line.description ) : null)
 
     rows.push( {
       channelOrderId,
@@ -367,8 +371,8 @@ async function replaceLines( channelOrderId, lines, transaction )
       description: line.description?.slice( 0, 1024 ) ?? null,
       unitPrice: line.unitPrice,
       quantity: line.quantity,
-      productId: !seat && !classBySku && line.sku ? productIdBySku.get( line.sku.trim().toLowerCase() ) ?? null : null,
-      liveClassId: classBySku ?? (seat ? await findLiveClass( seat, transaction ) : null),
+      productId: productBySku,
+      liveClassId: classBySku ?? (dated ? await findLiveClass( dated, transaction ) : null),
     } )
   }
 
@@ -404,7 +408,7 @@ export async function refreshChannelOrderFromApi( channelOrder )
       total: order.total,
     }, {transaction} )
 
-    await replaceLines( channelOrder.id, order.lines, transaction )
+    await replaceLines( channelOrder.id, channelOrder.channel, order.lines, transaction )
 
     await InboundEmail.update(
       {error: null},
