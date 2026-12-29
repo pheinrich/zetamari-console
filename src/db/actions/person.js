@@ -23,6 +23,7 @@ import sequelize from '@/db/sequelize'
 import { auth } from '@/libs/auth'
 import { isDiscountEligible, DEFAULT_DISCOUNT_PERCENT } from '@/libs/customerLoyalty'
 import { deleteOwnedAddress, saveOwnedAddress } from '@/libs/addresses'
+import { withImagesRemoved } from '@/libs/personImages'
 
 // Users and Customers were merged into one People table (see
 // 20260917010000-merge-people.js and CONTEXT.md's Person entry) - what
@@ -172,10 +173,10 @@ export async function deleteUser( id )
   if( !person )
     notFound()
 
-  await sequelize.transaction( async t => {
+  await withImagesRemoved( id, () => sequelize.transaction( async t => {
     await person.destroy( {transaction: t} )
     await deleteOwnedAddress( person, t )
-  } )
+  } ) )
 }
 
 // Every Person, regardless of Role or password - for pickers that
@@ -422,10 +423,10 @@ export async function deleteCustomer( id )
   if( !person )
     notFound()
 
-  await sequelize.transaction( async t => {
+  await withImagesRemoved( id, () => sequelize.transaction( async t => {
     await person.destroy( {transaction: t} )
     await deleteOwnedAddress( person, t )
-  } )
+  } ) )
 }
 
 // --- Sources -------------------------------------------------------------

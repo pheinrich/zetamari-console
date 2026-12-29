@@ -2,7 +2,7 @@
 
 import { unauthorized } from 'next/navigation'
 
-import { DeleteObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { DeleteObjectCommand, HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { col, fn } from 'sequelize'
 
@@ -11,6 +11,7 @@ import Product from '@/db/models/Product'
 import ProductImage from '@/db/models/ProductImage'
 import sequelize from '@/db/sequelize'
 import { auth } from '@/libs/auth'
+import { BUCKET, s3Client } from '@/libs/imageStorage'
 
 // Product images live in S3 (s3://zetamari-console/images/products/) and
 // are served through CloudFront; the Images table keeps just the public
@@ -25,20 +26,8 @@ import { auth } from '@/libs/auth'
 // images/products/* (plus s3:DeleteObject, to delete files from the Images
 // page), and s3:ListBucket (so a missing key reads as 404,
 // not 403); the bucket's CORS must allow PUT from the app's origins.
-const BUCKET = process.env.PRODUCT_IMAGES_S3_BUCKET || 'zetamari-console'
 const PREFIX = 'images/products/'
 const URL_BASE = (process.env.PRODUCT_IMAGES_URL_BASE || 'https://d1l5nuc3go57nu.cloudfront.net/').replace( /\/?$/, '/' )
-
-function s3Client()
-{
-  return new S3Client( {
-    region: process.env.PRODUCT_IMAGES_AWS_REGION || 'us-west-2',
-    credentials: {
-      accessKeyId: process.env.PRODUCT_IMAGES_AWS_ACCESS_KEY_ID,
-      secretAccessKey: process.env.PRODUCT_IMAGES_AWS_SECRET_ACCESS_KEY,
-    },
-  } )
-}
 
 async function requireSession()
 {

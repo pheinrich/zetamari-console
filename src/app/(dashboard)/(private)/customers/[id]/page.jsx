@@ -10,7 +10,9 @@ import Typography from '@mui/material/Typography'
 
 import { readCustomer, readCustomerOrders } from '@/db/actions/person'
 import { readEvents } from '@/db/actions/event'
+import { readPersonImages } from '@/db/actions/personImage'
 import { isApronEligible, isDiscountEligible } from '@/libs/customerLoyalty'
+import CustomerImages from './CustomerImages'
 import CustomerOrdersTable from './CustomerOrdersTable'
 import CustomerProfile from './CustomerProfile'
 import CustomerSourceEditor from './CustomerSourceEditor'
@@ -20,10 +22,11 @@ export default async function CustomerPage( {params} )
 {
   const {id} = await params
 
-  const [customer, orders, events] = await Promise.all([
+  const [customer, orders, events, images] = await Promise.all([
     readCustomer( id, true ),
     readCustomerOrders( id ),
     readEvents(),
+    readPersonImages( id ),
   ])
 
   if( !customer )
@@ -75,6 +78,7 @@ export default async function CustomerPage( {params} )
                 </CardContent>
               </Card>
             ),
+            images: <CustomerImages customerId={customer.id} images={images} />,
             sources: (
               <Card>
                 <CardHeader title='Sources' subheader='Everywhere this customer/contact record has come from' />
