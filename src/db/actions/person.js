@@ -23,7 +23,7 @@ import sequelize from '@/db/sequelize'
 import { auth } from '@/libs/auth'
 import { isDiscountEligible, DEFAULT_DISCOUNT_PERCENT } from '@/libs/customerLoyalty'
 import { deleteOwnedAddress, saveOwnedAddress } from '@/libs/addresses'
-import { withImagesRemoved } from '@/libs/personImages'
+import { withImagesRemoved, withThumbnails } from '@/libs/personImages'
 
 // Users and Customers were merged into one People table (see
 // 20260917010000-merge-people.js and CONTEXT.md's Person entry) - what
@@ -287,7 +287,7 @@ export async function readCustomer( id, eager )
       ],
     } )
 
-    return person?.toJSON()
+    return person && (await withThumbnails( [person.toJSON()] ))[0]
   }
 
   const person = await Person.findByPk( id, {include: [Role, Address]} )
@@ -370,11 +370,11 @@ export async function readCustomers()
 
   // Plain objects, not Sequelize instances - needed once this crosses
   // into a 'use client' table component (same reasoning as readProducts).
-  return customers.map( c => ({
+  return withThumbnails( customers.map( c => ({
     ...c.toJSON(),
     orderCount: orderCountByCustomerId[c.id] || 0,
     classCount: classCountByCustomerId[c.id] || 0,
-  }) )
+  }) ) )
 }
 
 export async function updateCustomer( data )

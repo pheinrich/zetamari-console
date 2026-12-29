@@ -19,19 +19,35 @@ import Typography from '@mui/material/Typography'
 
 import FileDropZone from '@/components/FileDropZone'
 import { useConfirm } from '@/contexts/confirmContext'
-import { addPersonImages, deletePersonImage, preparePersonImageUploads, updatePersonImageCaption } from '@/db/actions/personImage'
+import { addPersonImages, deletePersonImage, preparePersonImageUploads, removePersonThumbnail, setPersonThumbnail, updatePersonImageCaption } from '@/db/actions/personImage'
 import { PERSON_IMAGE_TYPES } from '@/utils/personImages'
+import ThumbnailPicker from './ThumbnailPicker'
 
 // The contact page's Images tab: their pictures, newest first, with a drop
-// zone to add more. Clicking one opens it large, to caption or delete it.
+// zone to add more. Clicking one opens it large, to caption or delete it,
+// or to drag out their thumbnail on it.
 // `images` comes from readPersonImages(); its links expire after an hour,
 // so a page left open longer needs reloading.
-export default function CustomerImages( {customerId, images} )
+export default function CustomerImages( {customerId, images, hasThumbnail} )
 {
   const router = useRouter()
   const [progress, setProgress] = useState( null )   // {done, total}, while uploading
   const [openId, setOpenId] = useState( null )
   const open = images.find( i => i.id === openId )
+  const [isPending, startTransition] = useTransition()
+
+  function removeThumbnail()
+  {
+    startTransition( async () => {
+      const result = await removePersonThumbnail( customerId ).catch( error => ({error: error.message}) )
+
+      if( result.error )
+        return toast.error( result.error )
+
+      toast.success( 'Thumbnail removed' )
+      router.refresh()
+    } )
+  }
 
   async function upload( fileList )
   {
@@ -86,7 +102,11 @@ export default function CustomerImages( {customerId, images} )
 
   return (
     <Card>
-      <CardHeader title='Images' subheader='Private: only people signed in to the console can see these' />
+      <CardHeader
+        title='Images'
+        subheader='Private: only people signed in to the console can see these. Open one to make a thumbnail from it.'
+        action={hasThumbnail && <Button size='small' color='secondary' disabled={isPending} onClick={removeThumbnail}>Remove thumbnail</Button>}
+      />
       <CardContent className='flex flex-col gap-6'>
         {images.length > 0 && (
           <div className='grid gap-4 grid-cols-2 lg:grid-cols-3'>
@@ -116,6 +136,8 @@ function ImageDialog( {image, onClose} )
   const router = useRouter()
   const confirm = useConfirm()
   const [isPending, startTransition] = useTransition()
+  const [picking, setPicking] = useState( false )   // a thumbnail
+  const [square, setSquare] = useState( null )
   const [caption, setCaption] = useState( image.caption ?? '' )
 
   function finish( result, message )
@@ -133,6 +155,17 @@ function ImageDialog( {image, onClose} )
     startTransition( async () => finish( await updatePersonImageCaption( image.id, caption ).catch( error => ({error: error.message}) ), 'Caption saved' ) )
   }
 
+  function saveThumbnail()
+  {
+    startTransition( async () => finish( await setPersonThumbnail( image.id, square ).catch( error => ({error: error.message}) ), 'Thumbnail saved' ) )
+  }
+
+  function stopPicking()
+  {
+    setPicking( false )
+    setSquare( null )
+  }
+
   async function remove()
   {
     if( !await confirm( `Delete ${image.fileName}? This can't be undone.`, {confirmText: 'Delete', destructive: true} ) )
@@ -140,6 +173,20 @@ function ImageDialog( {image, onClose} )
 
     startTransition( async () => finish( await deletePersonImage( image.id ).catch( error => ({error: error.message}) ), 'Image deleted' ) )
   }
+
+  if( picking )
+    return (
+      <Dialog open onClose={stopPicking} maxWidth='md' fullWidth>
+        <DialogTitle>Make a thumbnail</DialogTitle>
+        <DialogContent>
+          <ThumbnailPicker src={image.url} alt={image.caption ?? image.fileName} onChange={setSquare} />
+        </DialogContent>
+        <DialogActions>
+          <Button color='secondary' onClick={stopPicking}>Back</Button>
+          <Button variant='contained' disabled={isPending || !square} onClick={saveThumbnail}>{isPending ? 'Saving...' : 'Save thumbnail'}</Button>
+        </DialogActions>
+      </Dialog>
+    )
 
   return (
     <Dialog open onClose={onClose} maxWidth='md' fullWidth>
@@ -155,6 +202,7 @@ function ImageDialog( {image, onClose} )
       </DialogContent>
       <DialogActions>
         <Button color='error' disabled={isPending} onClick={remove} className='mie-auto'>Delete</Button>
+        <Button disabled={isPending} onClick={() => setPicking( true )} startIcon={<i className='ri-crop-line' />}>Make thumbnail</Button>
         <Button color='secondary' onClick={onClose}>Close</Button>
         <Button variant='contained' disabled={isPending || caption.trim() === (image.caption ?? '')} onClick={save}>Save caption</Button>
       </DialogActions>

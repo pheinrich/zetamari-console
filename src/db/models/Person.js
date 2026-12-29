@@ -37,6 +37,7 @@ const Person = sequelize.define(
     // "unknown", a real and different case for imported records).
     acceptsEmailMarketing: { type: DataTypes.BOOLEAN, allowNull: true },
     discountPercent: { type: DataTypes.FLOAT, allowNull: true },
+    thumbnailKey: { type: DataTypes.STRING( 191 ), allowNull: true },   // their picture's file - see libs/personImages.js
   },
   {
     timestamps: false,

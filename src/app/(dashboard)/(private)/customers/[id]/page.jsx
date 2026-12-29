@@ -18,6 +18,9 @@ import CustomerProfile from './CustomerProfile'
 import CustomerSourceEditor from './CustomerSourceEditor'
 import CustomerTabs from './CustomerTabs'
 
+// Cutting a thumbnail out of a big photo (a server action of this page)
+export const maxDuration = 30
+
 export default async function CustomerPage( {params} )
 {
   const {id} = await params
@@ -78,7 +81,7 @@ export default async function CustomerPage( {params} )
                 </CardContent>
               </Card>
             ),
-            images: <CustomerImages customerId={customer.id} images={images} />,
+            images: <CustomerImages customerId={customer.id} images={images} hasThumbnail={Boolean( customer.thumbnailUrl )} />,
             sources: (
               <Card>
                 <CardHeader title='Sources' subheader='Everywhere this customer/contact record has come from' />

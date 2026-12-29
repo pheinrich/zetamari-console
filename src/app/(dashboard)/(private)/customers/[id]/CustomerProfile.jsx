@@ -51,7 +51,7 @@ export default function CustomerProfile( {customer, orderCount, classCount} )
     <Card>
       <CardContent className='flex flex-col pbs-12 gap-6'>
         <div className='flex flex-col items-center gap-4'>
-          <CustomAvatar skin='light' color='primary' size={120} variant='rounded'>
+          <CustomAvatar skin='light' color='primary' size={120} variant='rounded' src={customer.thumbnailUrl ?? undefined}>
             <i className='ri-user-line text-6xl' />
           </CustomAvatar>
           <div className='flex flex-col items-center text-center'>
