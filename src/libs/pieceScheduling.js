@@ -17,13 +17,13 @@ import { computeDefaultQuantities, convertToRateUnit } from './costFactors'
 // needed by either when glass doesn't arrive pre-cut.
 //
 // A substrate - a bare mirror frame, sold or used in a class as it is -
-// is only cut, sanded and given its glass.
+// is only cut, sanded, trimmed with ball chain (Gluing) and given its glass.
 //
 // All end at Ready - made, waiting to ship (no work, so no duration).
 export const PHASE_SEQUENCES = {
   kit: ['Design', 'CNC', 'Sanding', 'Assembly', 'Glass', 'Finishing', 'Ready'],
   finished: ['Design', 'CNC', 'Sanding', 'Gluing', 'Grouting', 'Glass', 'Finishing', 'Ready'],
-  substrate: ['CNC', 'Sanding', 'Glass', 'Ready'],
+  substrate: ['CNC', 'Sanding', 'Gluing', 'Glass', 'Ready'],
 }
 
 // Bare mirror frames, by SKU ('MSMOv1822'), as they've no type of their own
