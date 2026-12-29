@@ -1,7 +1,8 @@
 /*
  * One-off, read-only: downloads every QuickBooks Online sales receipt,
- * invoice, customer and item into one JSON file, for the history import
- * (import-qbo-history.mjs) to work from offline. Nothing in QuickBooks
+ * invoice, estimate, customer and item into one JSON file, for the history
+ * import (import-qbo-history.mjs) and the document links
+ * (link-qbo-documents.mjs) to work from offline. Nothing in QuickBooks
  * changes.
  *
  * Uses the connection made with "Connect QuickBooks" (libs/quickbooks.js),
@@ -43,7 +44,7 @@ const discoveryUrl = sandbox
 
 const apiUrl = sandbox ? 'https://sandbox-quickbooks.api.intuit.com' : 'https://quickbooks.api.intuit.com'
 const PAGE = 1000
-const ENTITIES = ['Customer', 'Item', 'SalesReceipt', 'Invoice']
+const ENTITIES = ['Customer', 'Item', 'SalesReceipt', 'Invoice', 'Estimate']
 
 // timezone 'Z': the console reads these DATETIMEs as UTC
 const connection = await mysql.createConnection( {uri: url, timezone: 'Z'} )

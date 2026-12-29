@@ -6,6 +6,7 @@ import Order from '@/db/models/Order'
 import OrderProduct from '@/db/models/OrderProduct'
 import Piece from '@/db/models/Piece'
 import Product from '@/db/models/Product'
+import QuickBooksDoc from '@/db/models/QuickBooksDoc'
 import sequelize from '@/db/sequelize'
 import { enrolledChannelOrderIds, makesPieces } from '@/libs/channelOrders/accept'
 import { PHASE_ORDER } from '@/libs/pieceScheduling'
@@ -399,10 +400,10 @@ export async function deleteOrders( orderIds )
 
       // A direct sale has no channel's order to review again: it goes,
       // unless it has started a QuickBooks document, whose link it keeps
-      const direct = orphaned.length ? await ChannelOrder.findAll( {where: {id: orphaned, channel: 'direct'}, attributes: ['id', 'qboDocId'], transaction} ) : []
+      const direct = orphaned.length ? await ChannelOrder.findAll( {where: {id: orphaned, channel: 'direct'}, attributes: ['id'], include: [{model: QuickBooksDoc, as: 'QboDocs', attributes: ['id']}], transaction} ) : []
       const directIds = new Set( direct.map( d => d.id ) )
-      const unbilled = direct.filter( d => !d.qboDocId ).map( d => d.id )
-      const billed = direct.filter( d => d.qboDocId ).map( d => d.id )
+      const unbilled = direct.filter( d => !d.QboDocs.length ).map( d => d.id )
+      const billed = direct.filter( d => d.QboDocs.length ).map( d => d.id )
       const toReview = orphaned.filter( id => !directIds.has( id ) )
 
       if( unbilled.length )
