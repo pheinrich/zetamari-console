@@ -18,6 +18,9 @@ import StockItem from '@/db/models/StockItem'
 import { makesPieces } from '@/libs/channelOrders/accept'
 import * as orderLines from '@/libs/orderLines'
 import { recordDirectSale } from '@/libs/directSales'
+import { firstPhase } from '@/libs/pieceScheduling'
+import LiveClass from '@/db/models/LiveClass'
+import LiveClassAttendee from '@/db/models/LiveClassAttendee'
 import { linkInvoicesOfEstimates, qboDocsView, qboDocUrl } from '@/libs/quickbooksDocs'
 import { createQboDoc, DIRECT_CHANNEL, qboDocTypeFor } from '@/libs/quickbooksSales'
 import { orderShipDate } from '@/utils/shipDate'
@@ -28,8 +31,8 @@ import { markAllOrdersScheduleStale, markOrdersScheduleStale } from '@/db/action
 
 // `lines` is [{productId, quantity, description}, ...] from the intake form's
 // repeatable rows. Spawns one Piece per unit of quantity of each
-// production item (makesPieces() - finished goods and kits), phase
-// 'Design', auto-generated 1:1 with the OrderProduct line rather than a
+// production item (makesPieces() - finished goods and kits), in its
+// first phase, auto-generated 1:1 with the OrderProduct line rather than a
 // separate staff-triggered step - Piece rows are what scheduling
 // actually operates on from here on; OrderProduct.quantity stays the
 // nominal figure entered here (see Piece.js's doc comment). If
@@ -64,10 +67,12 @@ export async function createOrder( data )
 
         await OrderProduct.create( {orderId: order.id, productId: line.productId, quantity, description: line.description?.trim() || null}, {transaction: t} )
 
-        if( !makesPieces( await Product.findByPk( line.productId, {attributes: ['id', 'type'], transaction: t} ) ) )
+        const product = await Product.findByPk( line.productId, {attributes: ['id', 'sku', 'type'], transaction: t} )
+
+        if( !makesPieces( product ) )
           continue
 
-        const pieces = Array.from( {length: quantity}, () => ({orderId: order.id, productId: line.productId, phase: 'Design'}) )
+        const pieces = Array.from( {length: quantity}, () => ({orderId: order.id, productId: line.productId, phase: firstPhase( product )}) )
 
         await Piece.bulkCreate( pieces, {transaction: t} )
       }
@@ -473,10 +478,15 @@ export async function readOrder( id )
     qbo: {becomes: QboDocs.length ? null : qboDocTypeFor( c.channel, Lines ), ...qboDocsView( QboDocs )},
   }) )
 
+  // The class seats whose substrates it makes. They're billed on the class's
+  // own invoice, so an Order of them starts none, even with no sale behind it.
+  const seats = await LiveClassAttendee.findAll( {where: {orderId: id}, include: [{model: LiveClass, attributes: ['id', 'name']}]} )
+
   return {
     ...withAtRisk( json ),
     ChannelOrders: channelOrders,
-    qbo: channelOrders.length ? null : {becomes: qboDocTypeFor( DIRECT_CHANNEL, [] )},
+    liveClasses: [...new Map( seats.map( s => [s.liveClassId, s.LiveClass.toJSON()] ) ).values()],
+    qbo: channelOrders.length || seats.length ? null : {becomes: qboDocTypeFor( DIRECT_CHANNEL, [] )},
     packedOn: fulfillment.packedOn,
     completedOn: fulfillment.completedOn,
     fulfillment,

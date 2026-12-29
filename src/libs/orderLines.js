@@ -2,6 +2,7 @@ import { Op } from 'sequelize'
 
 import ChannelOrder, { ChannelOrderOrder } from '@/db/models/ChannelOrder'
 import ChannelOrderLine from '@/db/models/ChannelOrderLine'
+import LiveClassAttendee from '@/db/models/LiveClassAttendee'
 import Order from '@/db/models/Order'
 import OrderProduct from '@/db/models/OrderProduct'
 import Piece from '@/db/models/Piece'
@@ -9,7 +10,7 @@ import Product from '@/db/models/Product'
 import QuickBooksDoc from '@/db/models/QuickBooksDoc'
 import sequelize from '@/db/sequelize'
 import { enrolledChannelOrderIds, makesPieces } from '@/libs/channelOrders/accept'
-import { PHASE_ORDER } from '@/libs/pieceScheduling'
+import { firstPhase, PHASE_ORDER } from '@/libs/pieceScheduling'
 import { allocatedByProduct, freeUnpicked } from '@/libs/shipments'
 import Shipment from '@/db/models/Shipment'
 import { isSpecial } from '@/utils/specialSku'
@@ -104,7 +105,7 @@ async function unship( orderId, product, amount, transaction )
 }
 
 // After a product's lines changed, brings its Shipments and Pieces in step
-// with their new total: adds Design-phase Pieces or removes the least
+// with their new total: adds Pieces in their first phase or removes the least
 // advanced ones. Going below what's on its Shipments takes the difference
 // off their unpicked parts first; what's picked or packed has to stay.
 async function syncProduct( orderId, product, transaction )
@@ -124,7 +125,83 @@ async function syncProduct( orderId, product, transaction )
     await Piece.destroy( {where: {id: unclaimed.slice( 0, pieces.length - wanted ).map( p => p.id )}, transaction} )
   }
   else if( pieces.length < wanted )
-    await Piece.bulkCreate( Array.from( {length: wanted - pieces.length}, () => ({orderId, productId: product.id, phase: 'Design'}) ), {transaction} )
+    await Piece.bulkCreate( Array.from( {length: wanted - pieces.length}, () => ({orderId, productId: product.id, phase: firstPhase( product )}) ), {transaction} )
+}
+
+// Puts one more of a product on the Order, with `description`.
+export async function addOrderUnit( orderId, product, description, transaction )
+{
+  await lockOrder( orderId, transaction )
+
+  const existing = isSpecial( product ) ? null : (await linesOf( orderId, transaction )).find( l => l.product.id === product.id )
+
+  if( existing )
+    await existing.row.update( {quantity: existing.quantity + 1, description: joinDescriptions( [existing.row.description, description] )}, {transaction} )
+  else
+    await OrderProduct.create( {orderId, productId: product.id, quantity: 1, description}, {transaction} )
+
+  await syncProduct( orderId, product, transaction )
+}
+
+// Takes one of a product off the Order (the line described `description`,
+// if there is one), leaving an Order with no lines when it was the last.
+// Its Piece goes too, unless work on it has started: then it's kept, for
+// Order `giveTo` (in place of one there not as far along) or else on a new
+// Order with no customer, to finish for stock. -> the Order it went to, or
+// null.
+export async function removeOrderUnit( orderId, product, {description = null, giveTo = null} = {}, transaction )
+{
+  const order = await lockOrder( orderId, transaction )
+  const lines = (await linesOf( orderId, transaction )).filter( l => l.product.id === product.id )
+  const line = lines.find( l => l.row.description === description ) ?? lines.at( -1 )
+
+  if( !line )
+    return null
+
+  if( line.quantity > 1 )
+    await line.row.update( {quantity: line.quantity - 1}, {transaction} )
+  else
+    await line.row.destroy( {transaction} )
+
+  const left = Math.max( 0, sumOf( lines ) - 1 )
+
+  await unship( orderId, product, ((await allocatedByProduct( orderId, transaction )).get( product.id ) ?? 0) - left, transaction )
+
+  const pieces = await Piece.findAll( {where: {orderId, productId: product.id}, transaction} )
+  const spare = pieces.length > left ? pieces.filter( p => !p.shipmentId ).sort( leastAdvancedFirst )[0] : null
+  let keptOn = null
+
+  if( spare && spare.phase !== firstPhase( product ) )
+  {
+    if( giveTo )
+    {
+      await lockOrder( giveTo, transaction )
+
+      const theirs = (await Piece.findAll( {where: {orderId: giveTo, productId: product.id, shipmentId: null}, transaction} )).sort( leastAdvancedFirst )[0]
+
+      if( !theirs || PHASE_ORDER.indexOf( theirs.phase ) >= PHASE_ORDER.indexOf( spare.phase ) )
+        throw new Error( `Order #${giveTo} no longer needs a ${what( product )}` )
+
+      if( theirs.phase !== firstPhase( product ) )
+        throw new Error( `Work has started on Order #${giveTo}'s own ${what( product )}` )
+
+      await theirs.destroy( {transaction} )
+      keptOn = Number( giveTo )
+    }
+    else
+    {
+      const stock = await Order.create( {promisedDate: order.promisedDate, promisedDateOrigin: order.promisedDateOrigin}, {transaction} )
+
+      await OrderProduct.create( {orderId: stock.id, productId: product.id, quantity: 1, description: ['For stock', description && `was for ${description}`].filter( Boolean ).join( ' - ' )}, {transaction} )
+      keptOn = stock.id
+    }
+
+    await spare.update( {orderId: keptOn}, {transaction} )
+  }
+
+  await syncProduct( orderId, product, transaction )
+
+  return keptOn
 }
 
 export async function setOrderLineQuantity( orderId, lineId, quantity )
@@ -276,8 +353,18 @@ export async function splitOrder( orderId, moves )
 
         // An Order whose Pieces had drifted short of its quantity gets the rest new
         if( taking.length < quantity )
-          await Piece.bulkCreate( Array.from( {length: quantity - taking.length}, () => ({orderId: created.id, productId: product.id, phase: 'Design'}) ), {transaction} )
+          await Piece.bulkCreate( Array.from( {length: quantity - taking.length}, () => ({orderId: created.id, productId: product.id, phase: firstPhase( product )}) ), {transaction} )
       }
+    }
+
+    // Class seats whose substrates moved go with them
+    for( const {product} of movingByProduct.values() )
+    {
+      const seats = await LiveClassAttendee.findAll( {where: {orderId, substrateId: product.id}, order: [['id', 'ASC']], transaction} )
+      const staying = sumOf( (await linesOf( orderId, transaction )).filter( l => l.product.id === product.id ) )
+
+      for( const seat of seats.slice( staying ) )
+        await seat.update( {orderId: created.id}, {transaction} )
     }
 
     const links = await ChannelOrderOrder.findAll( {where: {orderId}, transaction} )
@@ -365,6 +452,7 @@ export async function combineOrders( orderIds )
       scheduleStale: true,
     }, {transaction} )
 
+    await LiveClassAttendee.update( {orderId: survivor.id}, {where: {orderId: otherIds}, transaction} )
     await Order.destroy( {where: {id: otherIds}, transaction} )
 
     return survivor.id
@@ -374,15 +462,15 @@ export async function combineOrders( orderIds )
 // Deletes Orders with their lines and Pieces. A Channel Order left with
 // no Order (and no class seats enrolled from it) goes back to review
 // ('new'); a direct sale left so is deleted, or dismissed once it has a
-// QuickBooks document (libs/directSales.js).
-export async function deleteOrders( orderIds )
+// QuickBooks document (libs/directSales.js). In transaction `outer`, if given.
+export async function deleteOrders( orderIds, outer = null )
 {
   const ids = [...new Set( (orderIds ?? []).map( Number ) )]
 
   if( !ids.length )
     return
 
-  return sequelize.transaction( async transaction => {
+  const run = async transaction => {
     const links = await ChannelOrderOrder.findAll( {where: {orderId: ids}, transaction} )
     const channelOrderIds = [...new Set( links.map( l => l.channelOrderId ) )]
 
@@ -418,6 +506,7 @@ export async function deleteOrders( orderIds )
       if( toReview.length )
         await ChannelOrder.update( {status: 'new'}, {where: {id: toReview, status: 'accepted'}, transaction} )
     }
-  } )
-}
+  }
 
+  return outer ? run( outer ) : sequelize.transaction( run )
+}

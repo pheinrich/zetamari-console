@@ -17,7 +17,7 @@ import ProductCostOverride from '@/db/models/ProductCostOverride'
 import sequelize from '@/db/sequelize'
 import { auth } from '@/libs/auth'
 import { COSTING_INCLUDE } from '@/db/costingInclude'
-import { getPhaseSequence, getPieceDurationHours } from '@/libs/pieceScheduling'
+import { getPhaseSequence, getPieceDurationHours, skipsGlass } from '@/libs/pieceScheduling'
 import { pickedPieceIds } from '@/libs/shipments'
 import { adjustStock } from '@/libs/stock'
 import { markOrdersScheduleStale } from '@/db/actions/scheduling'
@@ -27,7 +27,7 @@ import { orderShipDate } from '@/utils/shipDate'
 // column, derived fresh each read from the order's Pieces still shown
 // (those not yet handed off on a Shipment). 'ready' means they're all
 // Ready - made, waiting to ship; 'new' means they're all still untouched
-// at their sequence's first phase (always 'Design' - see
+// at their sequence's first phase (see
 // PHASE_SEQUENCES); anything else is 'in-progress'.
 function orderStatus( order, orderPieces, productsById )
 {
@@ -212,7 +212,7 @@ export async function advancePieces( pieceIds )
 
       while( nextIndex < sequence.length
         && 'Glass' === sequence[nextIndex]
-        && 0 === getPieceDurationHours( sequence[nextIndex], product, ctx.settingsJson, ctx.costFactorsByKey, ctx.overrideByProductFactor[piece.productId] ) )
+        && skipsGlass( product, getPieceDurationHours( sequence[nextIndex], product, ctx.settingsJson, ctx.costFactorsByKey, ctx.overrideByProductFactor[piece.productId] ) ) )
         nextIndex++
 
       if( nextIndex >= sequence.length )
@@ -272,7 +272,7 @@ export async function revertPieces( pieceIds )
 
       while( prevIndex >= 0
         && 'Glass' === sequence[prevIndex]
-        && 0 === getPieceDurationHours( sequence[prevIndex], product, ctx.settingsJson, ctx.costFactorsByKey, ctx.overrideByProductFactor[piece.productId] ) )
+        && skipsGlass( product, getPieceDurationHours( sequence[prevIndex], product, ctx.settingsJson, ctx.costFactorsByKey, ctx.overrideByProductFactor[piece.productId] ) ) )
         prevIndex--
 
       if( prevIndex < 0 )

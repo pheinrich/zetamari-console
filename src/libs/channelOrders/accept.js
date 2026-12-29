@@ -16,6 +16,8 @@ import Shipment from '@/db/models/Shipment'
 import sequelize from '@/db/sequelize'
 import { classSeat } from '@/libs/channelOrders/classSeats'
 import { saveOwnedAddress } from '@/libs/addresses'
+import { enrollSubstrate } from '@/libs/classSubstrates'
+import { firstPhase, isSubstrate } from '@/libs/pieceScheduling'
 import { customerFullName } from '@/utils/customerName'
 import { parseRequestedDate } from '@/utils/shipDate'
 import { isSpecial } from '@/utils/specialSku'
@@ -31,8 +33,8 @@ import { isSpecial } from '@/utils/specialSku'
 //
 // Class-seat lines (classSeats.js) aren't Order lines: accepting enrolls
 // their seats in the Live Class each is matched to, as LiveClassAttendees
-// linked back to the line. A Channel Order of class seats alone becomes
-// no Order at all.
+// linked back to the line. Each seat gets its class's included substrate,
+// on an Order of its own linked to the Channel Order (classSubstrates.js).
 
 // How each channel appears among a customer's CustomerSources (names as
 // the existing imported rows spell them), and the Role its customers get.
@@ -53,9 +55,12 @@ const CHANNELS = {
   plumbottom: {sourceType: 'retail', sourceName: 'Plum Bottom Gallery', role: 'Wholesale Customer', channelIsCustomer: 'Plum Bottom Gallery'},   // finds 'Plum Bottom Pottery and Gallery'
 }
 
-// Production items become Pieces: finished goods (no type) and kits.
-// Anything else sold as-is (supplies, bases) is an OrderProduct alone.
-export const makesPieces = product => product && (product.type === null || product.type === 'kit')
+// Production items become Pieces: finished goods (no type), kits and bare
+// mirror frames. Anything else sold as-is (supplies, bases - birdhouse ones
+// come from inventory, whatever their type) is an OrderProduct alone.
+export const makesPieces = product => product && (isSubstrate( product ) || (!isBirdhouseBase( product ) && (product.type === null || product.type === 'kit')))
+
+const isBirdhouseBase = product => /^MSB/i.test( product.sku?.trim() ?? '' )
 
 // Strong matches are preselected; weaker ones are only offered.
 const STRONG = new Set( ['buyer ID', 'email', 'channel'] )
@@ -283,6 +288,8 @@ async function enrollSeats( line, quantity, customer, order, transaction )
       enrolledOn: order.orderedOn ?? undefined,
       channelOrderLineId: line.id,
     }, {transaction} ) )
+
+    await enrollSubstrate( seats.at( -1 ), {channelOrder: order, payerId: customer.id}, transaction )
   }
 
   return seats
@@ -291,7 +298,7 @@ async function enrollSeats( line, quantity, customer, order, transaction )
 // Accepts it: {customerId (a Person's id, or 'new'), promisedDate
 // (YYYY-MM-DD or blank), quantities (lineId -> quantity, for lines the
 // channel left without one)} -> {orderId (null when it was all class
-// seats), customerId, liveClassIds, seatCount}. Throws if it can't.
+// seats), customerId, liveClassIds, seatCount, substrateOrderIds}. Throws if it can't.
 export async function acceptChannelOrder( channelOrderId, {customerId, promisedDate, quantities = {}} )
 {
   return sequelize.transaction( async transaction => {
@@ -323,11 +330,17 @@ export async function acceptChannelOrder( channelOrderId, {customerId, promisedD
     await noteCustomerChannel( customer, order, {products: productLines.length > 0, seats: seatLines.length > 0}, transaction )
 
     let seatCount = 0
+    const substrateOrderIds = []
 
     for( const line of seatLines )
-      seatCount += (await enrollSeats( line, Number( quantities[line.id] ?? line.quantity ), customer, order, transaction )).length
+    {
+      const seats = await enrollSeats( line, Number( quantities[line.id] ?? line.quantity ), customer, order, transaction )
 
-    const done = {customerId: customer.id, liveClassIds: [...new Set( seatLines.map( l => l.liveClassId ) )], seatCount}
+      seatCount += seats.length
+      substrateOrderIds.push( ...seats.map( s => s.orderId ).filter( Boolean ) )
+    }
+
+    const done = {customerId: customer.id, liveClassIds: [...new Set( seatLines.map( l => l.liveClassId ) )], seatCount, substrateOrderIds}
 
     if( !productLines.length )
     {
@@ -362,7 +375,7 @@ export async function acceptChannelOrder( channelOrderId, {customerId, promisedD
       await OrderProduct.create( {orderId: created.id, productId: product.id, quantity, description}, {transaction} )
 
       if( makesPieces( product ) )
-        await Piece.bulkCreate( Array.from( {length: quantity}, () => ({orderId: created.id, productId: product.id, phase: 'Design'}) ), {transaction} )
+        await Piece.bulkCreate( Array.from( {length: quantity}, () => ({orderId: created.id, productId: product.id, phase: firstPhase( product )}) ), {transaction} )
     }
 
     await ChannelOrderOrder.create( {channelOrderId: order.id, orderId: created.id}, {transaction} )
@@ -373,7 +386,7 @@ export async function acceptChannelOrder( channelOrderId, {customerId, promisedD
 }
 
 // Undoes an accept while nothing has been started - every Piece still in
-// Design, no Shipment made, no class seat completed: deletes the Order(s)
+// its first phase, no Shipment made, no class seat completed: deletes the Order(s)
 // it became (their products and Pieces) and the class seats it enrolled,
 // and returns the Channel Order to 'new'. A customer it created is kept. Not
 // once one of its Orders also carries another Channel Order (combined) -
@@ -404,7 +417,8 @@ export async function unacceptChannelOrder( channelOrderId )
       if( shared )
         throw new Error( `Order #${shared.orderId} also carries another channel order - change it there instead` )
 
-      const started = await Piece.count( {where: {orderId: orderIds, phase: {[Op.ne]: 'Design'}}, transaction} )
+      const pieces = await Piece.findAll( {where: {orderId: orderIds}, include: [{model: Product, attributes: ['id', 'sku', 'type']}], transaction} )
+      const started = pieces.filter( p => p.phase !== firstPhase( p.Product ) ).length
 
       if( started )
         throw new Error( `Work has started on ${started} piece${started === 1 ? '' : 's'} - change ${orderList( orderIds )} itself instead` )

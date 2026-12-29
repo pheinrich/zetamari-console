@@ -148,8 +148,9 @@ export default function AcceptDialog( {order, open, onClose} )
         return toast.error( result.error )
 
       const seats = result.seatCount ? `${result.seatCount} class seat${result.seatCount === 1 ? '' : 's'} enrolled` : null
+      const substrates = result.substrateOrderIds?.length ? `substrate${result.substrateOrderIds.length === 1 ? '' : 's'} on Order ${result.substrateOrderIds.map( id => `#${id}` ).join( ', ' )}` : null
 
-      toast.success( [result.orderId && `Accepted as Order #${result.orderId}`, seats].filter( Boolean ).join( '; ' ) || 'Accepted - already enrolled' )
+      toast.success( [result.orderId && `Accepted as Order #${result.orderId}`, seats, substrates].filter( Boolean ).join( '; ' ) || 'Accepted - already enrolled' )
       announceQbo( result.qbo )
       onClose()
       router.refresh()

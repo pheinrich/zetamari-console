@@ -17,6 +17,7 @@ import LiveClass from '@/db/models/LiveClass'
 import '@/db/models/BasicEventParticipant'
 import sequelize from '@/db/sequelize'
 import { auth } from '@/libs/auth'
+import { withClassDates } from '@/libs/classSubstrates'
 
 // Generic CRUD for BasicEvent (Title/Start Datetime/End Datetime/Color/
 // Description) - see that model's doc comment and docs/adr/0008. Shared
@@ -43,7 +44,7 @@ export async function createBasicEvent( data )
 
   try
   {
-    const event = await BasicEvent.create( {
+    const event = await withClassDates( data.liveClassId, () => BasicEvent.create( {
       title: data.title,
       startDatetime: data.startDatetime,
       endDatetime: data.endDatetime,
@@ -51,7 +52,7 @@ export async function createBasicEvent( data )
       description: data.description || null,
       eventId: data.eventId || null,
       liveClassId: data.liveClassId || null,
-    } )
+    } ) )
 
     if( data.participantIds )
       await event.setParticipants( data.participantIds )
@@ -120,13 +121,13 @@ export async function updateBasicEvent( data )
   if( data.endDatetime < data.startDatetime )
     return {error: 'End must be on or after the start'}
 
-  await event.update( {
+  await withClassDates( event.liveClassId, () => event.update( {
     title: data.title,
     startDatetime: data.startDatetime,
     endDatetime: data.endDatetime,
     color: data.color || 'primary',
     description: data.description || null,
-  } )
+  } ) )
 
   if( data.participantIds )
     await event.setParticipants( data.participantIds )
@@ -147,7 +148,7 @@ export async function deleteBasicEvent( id )
   if( !event )
     notFound()
 
-  await event.destroy()
+  await withClassDates( event.liveClassId, () => event.destroy() )
 }
 
 export async function addParticipant( basicEventId, personId )

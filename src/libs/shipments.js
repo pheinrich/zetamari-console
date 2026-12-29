@@ -2,6 +2,7 @@ import { Op } from 'sequelize'
 
 import ChannelOrder, { ChannelOrderOrder } from '@/db/models/ChannelOrder'
 import StockItem from '@/db/models/StockItem'
+import LiveClassAttendee from '@/db/models/LiveClassAttendee'
 import Order from '@/db/models/Order'
 import OrderProduct from '@/db/models/OrderProduct'
 import Address from '@/db/models/Address'
@@ -211,7 +212,8 @@ function details( fields )
 
 // A new Shipment's starting details: the ship-to and shipping method of
 // a Channel Order it came from, else the customer's address - and, when
-// that names a carrier, carrier pickup as the transport mode.
+// that names a carrier, carrier pickup as the transport mode. A class
+// seat's substrate is handed over at the class: will call.
 async function defaults( order, transaction )
 {
   const links = await ChannelOrderOrder.findAll( {where: {orderId: order.id}, transaction} )
@@ -224,7 +226,8 @@ async function defaults( order, transaction )
   const shipTo = channelOrders.map( c => c.shipTo ).find( Boolean )
 
   const carrier = carrierOf( method )
-  const travel = {service: method, carrier, transportMode: carrier ? 'carrier pickup' : null}
+  const forClass = !carrier && await LiveClassAttendee.count( {where: {orderId: order.id}, transaction} )
+  const travel = {service: method, carrier, transportMode: carrier ? 'carrier pickup' : forClass ? 'will call' : null}
 
   if( shipTo )
     return {shipTo, ...travel}

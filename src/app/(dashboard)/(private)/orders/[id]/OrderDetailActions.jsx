@@ -72,6 +72,11 @@ export default function OrderDetailActions( {order} )
         </Button>
       )}
       {order.ChannelOrders.some( c => c.qbo.canCheck ) && <CheckQuickBooksButton check={() => checkOrderQbo( order.id )} />}
+      {order.liveClasses.map( c => (
+        <Button key={`class${c.id}`} variant='outlined' component={Link} href={`/live-classes/${c.id}`} startIcon={<i className='ri-graduation-cap-line' />}>
+          {c.name}
+        </Button>
+      ) )}
       <Button variant='outlined' color='secondary' component={Link} href={`/orders/${order.id}/edit`}>
         Edit
       </Button>
