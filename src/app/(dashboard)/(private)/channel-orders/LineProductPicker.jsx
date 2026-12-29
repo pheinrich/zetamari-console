@@ -16,29 +16,33 @@ import IconButton from '@mui/material/IconButton'
 import TextField from '@mui/material/TextField'
 import Tooltip from '@mui/material/Tooltip'
 
-import { matchChannelOrderLine } from '@/db/actions/channelOrder'
+import { matchChannelOrderLine, matchChannelOrderLineClass } from '@/db/actions/channelOrder'
 import { suggestProducts } from '@/libs/channelOrders/suggest'
-import LineClassPicker from './LineClassPicker'
 import NewProductDialog from './NewProductDialog'
+
+const NO_CLASSES = []
 
 // Always offered last, whatever's typed: nothing in the catalog fits.
 const CREATE = {id: 'create', create: true, sku: '', name: 'Create a new product…'}
 
-// Empty box: just the suggestions. Typing: every Product whose SKU or
-// name contains each typed word, in any order ("lace 10"), first 50.
-// Either way, "Create a new product…" comes last.
+// Empty box: the suggestions, then the classes. Typing: every class and
+// Product whose SKU or name contains each typed word, in any order
+// ("lace 10"), first 50 Products. Either way, "Create a new product…"
+// comes last.
 function filterOptions( options, state )
 {
   const typed = state.inputValue.trim().toLowerCase().split( /\s+/ ).filter( Boolean )
 
   if( !typed.length )
-    return [...options.filter( o => o.suggested ), CREATE]
+    return [...options.filter( o => o.suggested || o.liveClass ), CREATE]
 
-  return [...options.filter( o => !o.suggested && typed.every( w => `${o.sku} ${o.name}`.toLowerCase().includes( w ) ) ).slice( 0, 50 ), CREATE]
+  const found = options.filter( o => !o.suggested && typed.every( w => (o.liveClass ? o.name : `${o.sku} ${o.name}`).toLowerCase().includes( w ) ) )
+
+  return [...found.filter( o => o.liveClass ), ...found.filter( o => !o.liveClass ).slice( 0, 50 ), CREATE]
 }
 
-const label = p => p.create ? p.name : `${p.sku} - ${p.name}`
-const group = o => o.create ? 'Not listed' : o.suggested ? 'Suggested' : 'All products'
+const label = p => p.create || p.liveClass ? p.name : `${p.sku} - ${p.name}`
+const group = o => o.create ? 'Not listed' : o.liveClass ? 'Classes' : o.suggested ? 'Suggested' : 'All products'
 
 // The Product cell of a Channel Order Line: its match (a link), or
 // "unmatched" - and, unless the order was dismissed, a picker to match it
@@ -49,9 +53,10 @@ const group = o => o.create ? 'Not listed' : o.suggested ? 'Suggested' : 'All pr
 // every other unmatched line now. "Create a new product…" makes one from
 // the line (NewProductDialog) and matches it. With `fill`, the picker takes
 // its cell's width (in a fixed-layout table) instead of a minimum of its own.
-// With `classes`, "It's a class" matches the line to a Live Class instead,
-// for a class seat that wasn't recognized as one.
-export default function LineProductPicker( {line, products, classes = [], editable, fill = false} )
+// `classes` (Live Classes, see classSeats.js's liveClassOptions()) are
+// listed with the Products, for a class seat that wasn't recognized as one;
+// picking one makes the line a class seat (then see LineClassPicker).
+export default function LineProductPicker( {line, products, classes = NO_CLASSES, editable, fill = false} )
 {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -61,23 +66,37 @@ export default function LineProductPicker( {line, products, classes = [], editab
   const [typed, setTyped] = useState( '' )
   const [creating, setCreating] = useState( false )
   const [listOpen, setListOpen] = useState( false )
-  const [asClass, setAsClass] = useState( false )
 
-  // Suggestions first (grouped), then everything else - recomputed only while open
+  // Suggestions first (grouped), then classes, then every Product - recomputed only while open
   const options = useMemo( () => {
     if( !editing )
       return []
 
     const suggested = suggestProducts( line, products ).map( s => ({...s.product, suggested: true}) )
 
-    return [...suggested, ...products]
-  }, [editing, line, products] )
+    return [...suggested, ...classes.map( c => ({id: c.id, name: c.label, liveClass: true}) ), ...products]
+  }, [editing, line, products, classes] )
 
-  const skuDiffers = line.sku && choice && choice.sku.trim().toLowerCase() !== line.sku.trim().toLowerCase()
+  const skuDiffers = line.sku && choice && !choice.liveClass && choice.sku.trim().toLowerCase() !== line.sku.trim().toLowerCase()
 
   function save( productId )
   {
     startTransition( () => match( productId, Boolean( productId && skuDiffers && remember ) ) )
+  }
+
+  function saveClass( liveClassId )
+  {
+    startTransition( async () => {
+      const result = await matchChannelOrderLineClass( line.id, liveClassId )
+
+      if( result.error )
+        return toast.error( result.error )
+
+      toast.success( 'Matched to the class' )
+      setEditing( false )
+      setChoice( null )
+      router.refresh()
+    } )
   }
 
   // The new Product takes the line's SKU unless it was changed - then the
@@ -104,9 +123,6 @@ export default function LineProductPicker( {line, products, classes = [], editab
     setChoice( null )
     router.refresh()
   }
-
-  if( asClass )
-    return <LineClassPicker line={line} classes={classes} editable={editable} startEditing onCancel={() => setAsClass( false )} />
 
   if( !editing )
     return (
@@ -138,8 +154,8 @@ export default function LineProductPicker( {line, products, classes = [], editab
         filterOptions={filterOptions}
         groupBy={group}
         getOptionLabel={label}
-        getOptionKey={o => o.create ? 'create' : `${o.suggested ? 's' : 'a'}${o.id}`}
-        isOptionEqualToValue={(o, v) => o.id === v.id}
+        getOptionKey={o => o.create ? 'create' : `${o.liveClass ? 'c' : o.suggested ? 's' : 'a'}${o.id}`}
+        isOptionEqualToValue={(o, v) => o.id === v.id && !o.liveClass === !v.liveClass}
         renderOption={({key, ...props}, o) => o.create ? (
           <li key={key} {...props}>
             <span className='flex items-center gap-2 text-primary'><i className='ri-add-line' />{o.name}</span>
@@ -148,12 +164,12 @@ export default function LineProductPicker( {line, products, classes = [], editab
           <li key={key} {...props}>
             <div className='flex flex-col'>
               <span>{o.name}{o.status === 'hidden' && <Chip size='small' variant='tonal' label='hidden' className='mis-2' />}</span>
-              <small className='text-textSecondary'>{o.sku}</small>
+              {o.sku && <small className='text-textSecondary'>{o.sku}</small>}
             </div>
           </li>
         )}
         openOnFocus
-        renderInput={params => <TextField {...params} autoFocus placeholder='Search SKU or name' />}
+        renderInput={params => <TextField {...params} autoFocus placeholder={classes.length ? 'Search products and classes' : 'Search SKU or name'} />}
       />
       {skuDiffers && (
         <FormControlLabel
@@ -162,9 +178,8 @@ export default function LineProductPicker( {line, products, classes = [], editab
         />
       )}
       <div className='flex flex-wrap gap-2'>
-        <Button size='small' variant='contained' disabled={!choice || isPending} onClick={() => save( choice.id )}>Match</Button>
+        <Button size='small' variant='contained' disabled={!choice || isPending} onClick={() => choice.liveClass ? saveClass( choice.id ) : save( choice.id )}>Match</Button>
         {line.Product && <Button size='small' color='warning' disabled={isPending} onClick={() => save( null )}>Unmatch</Button>}
-        {classes.length > 0 && <Button size='small' disabled={isPending} onClick={() => { setChoice( null ); setAsClass( true ) }}>It&apos;s a class</Button>}
         <Button size='small' color='secondary' disabled={isPending} onClick={() => { setEditing( false ); setChoice( null ) }}>Cancel</Button>
       </div>
       <NewProductDialog
