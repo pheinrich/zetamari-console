@@ -10,7 +10,7 @@ export const SQUARESPACE_NEW_ORDER_SUBJECT = /^.+ : A New Order has Arrived \((\
 // variant, quantity and price.
 //
 // Class registrations arrive the same way ("January 30-31, 2027 |
-// In-person Mosaic Mirror Class | ..."), with no shipping address; their
+// In-person Mosaic Mirror Class | ..."), with only a billing address; their
 // lines are class seats, matched to a Live Class rather than a Product
 // and enrolled on accepting (see classSeats.js).
 export function parseSquarespaceOrder( html, subject )
@@ -80,6 +80,8 @@ export function parseSquarespaceOrder( html, subject )
   }
 
   const placed = $( 'td, div' ).map( (i, el) => clean( $( el ).text() ).match( /Placed on (.+?) at / )?.[1] ).get()[0]
+  const contact = {phone: billing?.phone ?? null, email: billing?.email ?? null}
+  const hasBilling = billing && (billing.address.street1 || billing.address.city)
   const discount = sum( k => /discount/i.test( k ) )
   const note = $( 'div' ).filter( (i, el) => clean( $( el ).text() ) === 'Note / Additional Info:' ).last().next().text()
 
@@ -91,7 +93,8 @@ export function parseSquarespaceOrder( html, subject )
     shippingMethod: shipping?.method ?? null,
     paymentType: billing?.payment ?? null,
     buyer: {company: null, name: billing?.name ?? null, email: billing?.email ?? null, phone: billing?.phone ?? null, externalId: null},
-    shipTo: shipping ? {...shipping.address, phone: billing?.phone ?? null, email: billing?.email ?? null} : null,
+    shipTo: shipping ? {...shipping.address, ...contact} : null,
+    billTo: hasBilling ? {...billing.address, ...contact} : null,
     lines,
     linesComplete: true,
     expectedLineCount: lines.length,

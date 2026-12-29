@@ -311,6 +311,7 @@ async function upsertChannelOrder( order, transaction, force = false )
     buyerPhone: order.buyer.phone,
     buyerExternalId: order.buyer.externalId,
     shipTo: order.shipTo,
+    billTo: order.billTo ?? null,
     linesComplete: order.linesComplete,
     expectedLineCount: order.expectedLineCount,
     subtotal: order.subtotal,

@@ -32,6 +32,7 @@ const ChannelOrder = sequelize.define(
     buyerPhone: { type: DataTypes.STRING },
     buyerExternalId: { type: DataTypes.STRING },
     shipTo: { type: DataTypes.JSON },
+    billTo: { type: DataTypes.JSON },   // the buyer's billing address, where the channel gives one
 
     linesComplete: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     expectedLineCount: { type: DataTypes.INTEGER },

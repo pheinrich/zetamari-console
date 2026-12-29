@@ -219,8 +219,9 @@ async function createCustomer( order, transaction )
     phone: order.buyerPhone ?? null,
   }, {transaction} )
 
-  // The ship-to becomes their address (the same field names)
-  await saveOwnedAddress( person, order.shipTo, transaction )
+  // The ship-to becomes their address (the same field names) - or, for a
+  // class, which ships nothing, the billing address
+  await saveOwnedAddress( person, order.shipTo ?? order.billTo, transaction )
 
   return person
 }
@@ -311,6 +312,10 @@ export async function acceptChannelOrder( channelOrderId, {customerId, promisedD
 
     if( !customer )
       throw new Error( 'Choose a customer' )
+
+    // One we have no address for gets the order's billing address
+    if( !customer.addressId && order.billTo )
+      await saveOwnedAddress( customer, order.billTo, transaction )
 
     const seatLines = lines.filter( isClassSeatLine )
     const productLines = lines.filter( l => !isClassSeatLine( l ) )
