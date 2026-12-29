@@ -7,7 +7,7 @@ import CardContent from '@mui/material/CardContent'
 import Chip from '@mui/material/Chip'
 import Typography from '@mui/material/Typography'
 
-import { readLiveClass } from '@/db/actions/liveClass'
+import { readClassSubstrates, readLiveClass } from '@/db/actions/liveClass'
 import { readCustomers } from '@/db/actions/person'
 import { formatCurrency } from '../../products/productFormat'
 import { formatOccurrenceRange } from '@/utils/basicEventFormat'
@@ -22,9 +22,10 @@ export default async function LiveClassPage( {params} )
 {
   const {id} = await params
 
-  const [liveClass, customers] = await Promise.all([
+  const [liveClass, customers, substrates] = await Promise.all([
     readLiveClass( id, true ),
     readCustomers(),
+    readClassSubstrates( id ),
   ])
 
   if( !liveClass )
@@ -32,6 +33,10 @@ export default async function LiveClassPage( {params} )
 
   const attendees = liveClass.LiveClassAttendees || []
   const occurrences = liveClass.BasicEvents || []
+
+  // How many of the substrates its students need are made
+  const making = attendees.filter( a => ['enrolled', 'completed'].includes( a.status ) ).map( a => substrates.seats[a.id] ).filter( s => s?.product && s.orderId )
+  const ready = making.filter( s => s.phase === 'Ready' ).length
 
   return (
     <>
@@ -93,9 +98,9 @@ export default async function LiveClassPage( {params} )
 
         <Grid size={{ xs: 12 }}>
           <Card>
-            <CardHeader title='Attendees' />
+            <CardHeader title='Attendees' subheader={making.length > 0 ? `${ready} of ${making.length} substrates ready` : undefined} />
             <CardContent>
-              <LiveClassAttendeeEditor liveClassId={liveClass.id} attendees={attendees} customerOptions={customers} />
+              <LiveClassAttendeeEditor liveClassId={liveClass.id} attendees={attendees} customerOptions={customers} substrates={substrates} />
             </CardContent>
           </Card>
         </Grid>

@@ -5,6 +5,7 @@ import BasicEvent from '@/db/models/BasicEvent'
 import ChannelOrder from '@/db/models/ChannelOrder'
 import ChannelOrderLine from '@/db/models/ChannelOrderLine'
 import LiveClass from '@/db/models/LiveClass'
+import LiveClassAttendee from '@/db/models/LiveClassAttendee'
 import Person from '@/db/models/Person'
 import Product from '@/db/models/Product'
 import QuickBooksDoc from '@/db/models/QuickBooksDoc'
@@ -14,6 +15,7 @@ import { isClassSeatLine } from '@/libs/channelOrders/accept'
 import { localDate } from '@/libs/channelOrders/classSeats'
 import { fetchEtsyReceipt } from '@/libs/channelOrders/etsyApi'
 import { qboEnvironment, qboQuery, qboSave } from '@/libs/quickbooks'
+import { upgradeSkuOf } from '@/utils/classSubstrates'
 import { customerDisplayName, personName } from '@/utils/customerName'
 
 // The QuickBooks document an accepted Channel Order becomes - see
@@ -62,7 +64,8 @@ const ETSY_PAYMENT = 'Etsy Payments'
 const CLASS_DEPOSIT_MEMO = 'Class deposit'
 
 // The substrate a class includes, as a $0 placeholder line - by the
-// class's own SKU (its Live Class SKU without the date).
+// class's own SKU (its Live Class SKU without the date). A seat with
+// another substrate has that instead, at its item's price.
 const DEFAULT_UPGRADES = {CSMirror: 'CUMCi17', CSMandala: 'CUMMdSl21', CSBirdhouse: 'CUB'}
 
 // What it would become: 'SalesReceipt', 'Invoice', 'Estimate', or null
@@ -97,7 +100,7 @@ export async function createQboDoc( channelOrderId, {dryRun = false} = {} )
   const order = await ChannelOrder.findByPk( channelOrderId, {
     include: [{
       model: ChannelOrderLine, as: 'Lines',
-      include: [{model: Product, attributes: ['id', 'sku', 'name']}, {model: LiveClass, attributes: ['id', 'sku', 'name'], include: [{model: BasicEvent, attributes: ['startDatetime']}]}],
+      include: [{model: Product, attributes: ['id', 'sku', 'name']}, {model: LiveClass, attributes: ['id', 'sku', 'name', 'locationType'], include: [{model: BasicEvent, attributes: ['startDatetime']}]}],
     }, {model: QuickBooksDoc, as: 'QboDocs'}],
     order: [[{model: ChannelOrderLine, as: 'Lines'}, 'position', 'ASC']],
   } )
@@ -122,8 +125,9 @@ export async function createQboDoc( channelOrderId, {dryRun = false} = {} )
     throw new Error( 'It has no customer yet' )
 
   const warnings = []
-  const refs = await references( candidateSkus( order.Lines ) )
-  const lines = await itemLines( order, type, refs, warnings )
+  const seats = await seatsByLine( order )
+  const refs = await references( candidateSkus( order.Lines, [...seats.values()].flat() ) )
+  const {lines, billed} = await itemLines( order, type, refs, warnings, seats )
   const shipTo = order.shipTo ?? null
   const ownAddress = person.Address ? {...person.Address.toJSON(), name: personName( person ) ?? customerDisplayName( person )} : null
   const shipAddress = shipTo ?? ownAddress
@@ -203,6 +207,9 @@ export async function createQboDoc( channelOrderId, {dryRun = false} = {} )
   await QuickBooksDoc.create( {channelOrderId: order.id, type, qboId: saved.Id, docNumber: saved.DocNumber ?? null} )
   await order.update( {qboCustomerId: customerId} )
 
+  for( const seat of billed )
+    await seat.update( {billedSubstrateId: seat.substrateId} )
+
   const expected = expectedTotal( order )
 
   if( expected !== null && Math.abs( expected - saved.TotalAmt ) > 0.005 )
@@ -238,10 +245,12 @@ export async function createQboDoc( channelOrderId, {dryRun = false} = {} )
 // --- Lines ---
 
 // The items in SKU order, as an Order lists its products (a class's $0
-// materials line right after it), then the discount, then shipping.
-async function itemLines( order, type, refs, warnings )
+// materials line right after it), then the discount, then shipping. ->
+// {lines, billed: the class seats whose substrates are among them}
+async function itemLines( order, type, refs, warnings, seats )
 {
   const groups = []   // [{sku, lines}]
+  const billed = []
 
   for( const line of order.Lines )
   {
@@ -261,12 +270,53 @@ async function itemLines( order, type, refs, warnings )
       const group = {sku: classSku, lines: [salesLine( item, quantity, price, [item?.Description, date].filter( Boolean ).join( '\n' ) )]}
 
       const upgradeSku = DEFAULT_UPGRADES[classSku]
-      const upgrade = upgradeSku && refs.item( upgradeSku )
+      const mine = seats.get( line.id ) ?? []
+      const online = line.LiveClass?.locationType === 'online'
+      const upgraded = new Map()   // SKU -> how many
+      let included = Math.max( 0, quantity - mine.length )   // seats the console knows nothing about
 
-      if( upgrade )
-        group.lines.push( salesLine( upgrade, quantity, 0, `Materials included: ${upgrade.Name}` ) )
-      else if( !upgradeSku )
+      for( const seat of mine )
+      {
+        const sku = upgradeSkuOf( seat.Substrate )
+
+        if( !sku && !online )
+          billed.push( seat )   // making nothing, so no materials
+        else if( !sku || sku === upgradeSku )
+        {
+          included++
+
+          if( sku )
+            billed.push( seat )
+        }
+        else if( refs.find( sku ) )
+        {
+          upgraded.set( sku, (upgraded.get( sku ) ?? 0) + 1 )
+          billed.push( seat )
+        }
+        else
+        {
+          included++
+          warnings.push( `QuickBooks has no item ${sku}, so the ${seat.Substrate.name} upgrade isn't on the invoice` )
+        }
+      }
+
+      const materials = included > 0 && upgradeSku && refs.item( upgradeSku )
+
+      if( materials )
+        group.lines.push( salesLine( materials, included, 0, `Materials included: ${materials.Name}` ) )
+      else if( included > 0 && !upgradeSku )
         warnings.push( `No default materials line for ${classSku}` )
+
+      for( const [sku, count] of upgraded )
+      {
+        const upgrade = refs.find( sku )
+        const upgradePrice = upgrade.UnitPrice || 0
+
+        group.lines.push( salesLine( upgrade, count, upgradePrice, `Upgrade: ${upgrade.Name}` ) )
+
+        if( !upgradePrice )
+          warnings.push( `${sku} has no price in QuickBooks - set the upgrade's on the invoice` )
+      }
 
       groups.push( group )
       continue
@@ -290,7 +340,28 @@ async function itemLines( order, type, refs, warnings )
   if( shipping > 0 )
     lines.push( {DetailType: 'SalesItemLineDetail', Amount: shipping, SalesItemLineDetail: {ItemRef: {value: 'SHIPPING_ITEM_ID'}}} )
 
-  return lines
+  return {lines, billed}
+}
+
+// The class seats each class line bought, with their substrates -> Map(
+// line id -> seats): those enrolled from it, then the customer's own if it
+// was already entered by hand.
+async function seatsByLine( order )
+{
+  const lines = order.Lines.filter( l => l.liveClassId )
+
+  if( !lines.length )
+    return new Map()
+
+  const options = {include: [{model: Product, as: 'Substrate', attributes: ['id', 'sku', 'name']}], order: [['id', 'ASC']]}
+  const standing = {status: {[Op.ne]: 'cancelled'}}
+  const enrolled = await LiveClassAttendee.findAll( {...options, where: {...standing, channelOrderLineId: lines.map( l => l.id )}} )
+  const byHand = order.customerId ? await LiveClassAttendee.findAll( {...options, where: {...standing, channelOrderLineId: null, customerId: order.customerId, liveClassId: lines.map( l => l.liveClassId )}} ) : []
+
+  return new Map( lines.map( l => [
+    l.id,
+    [...enrolled.filter( s => s.channelOrderLineId === l.id ), ...byHand.filter( s => s.liveClassId === l.liveClassId )].slice( 0, Number( l.quantity ) || 1 ),
+  ] ) )
 }
 
 // The Order page's SKU order: natural ('A2' before 'A10'), case ignored,
@@ -366,6 +437,7 @@ async function references( skus )
 
       return found ?? null
     },
+    find: sku => bySku.get( sku.trim().toLowerCase() ) ?? null,   // may not be there
     paymentMethod: named( methods, 'Name', 'payment method' ),
     account: named( accounts, 'FullyQualifiedName', 'account' ),
     salesClass: named( classes, 'FullyQualifiedName', 'class' ),
@@ -377,8 +449,9 @@ async function references( skus )
 }
 
 // Every SKU a line's item could have: the Product's, the channel's, a
-// class's (its Live Class SKU without the date) and its default upgrade.
-function candidateSkus( lines )
+// class's (its Live Class SKU without the date), its default upgrade and
+// those of its seats.
+function candidateSkus( lines, seats )
 {
   const skus = lines.flatMap( l => {
     const classSku = l.LiveClass?.sku?.split( '-' )[0]
@@ -386,7 +459,7 @@ function candidateSkus( lines )
     return [l.Product?.sku, l.sku, classSku, DEFAULT_UPGRADES[classSku]]
   } )
 
-  return [...new Set( skus.filter( Boolean ).map( s => s.trim() ) )]
+  return [...new Set( [...skus, ...seats.map( s => upgradeSkuOf( s.Substrate ) )].filter( Boolean ).map( s => s.trim() ) )]
 }
 
 // Only the items wanted, by SKU, 50 to a query: the whole list (~1,500

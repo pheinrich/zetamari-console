@@ -1,5 +1,6 @@
 import ChannelOrder, { ChannelOrderOrder } from '@/db/models/ChannelOrder'
 import ChannelOrderLine from '@/db/models/ChannelOrderLine'
+import LiveClassAttendee from '@/db/models/LiveClassAttendee'
 import Order from '@/db/models/Order'
 import OrderProduct from '@/db/models/OrderProduct'
 import Person from '@/db/models/Person'
@@ -35,6 +36,9 @@ export async function recordDirectSale( orderId )
 
     if( await ChannelOrderOrder.count( {where: {orderId}, transaction} ) )
       throw new Error( 'This order already has a sale behind it - start its QuickBooks document from there' )
+
+    if( await LiveClassAttendee.count( {where: {orderId}, transaction} ) )
+      throw new Error( 'This order is for a class seat, which is billed on the class\'s invoice' )
 
     if( !order.customerId )
       throw new Error( 'Give the order a customer first' )

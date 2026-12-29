@@ -3,6 +3,8 @@ import { DataTypes } from 'sequelize'
 import sequelize from '@/db/sequelize.js'
 import Person from '@/db/models/Person'
 import LiveClass from '@/db/models/LiveClass'
+import Order from '@/db/models/Order'
+import Product from '@/db/models/Product'
 
 // A single class seat - deliberately NOT called "Student". `customerId`
 // is nullable: a seat need not belong to a Customer record at all (e.g.
@@ -56,6 +58,16 @@ const LiveClassAttendee = sequelize.define(
     // Order was accepted (a class bought on Squarespace) - null for seats
     // added by hand. Unaccepting removes exactly these.
     channelOrderLineId: { type: DataTypes.INTEGER, allowNull: true },
+
+    // What the student makes their piece on (null: nothing), its edge
+    // (null: undecided) and their colors; the Order that gets it made; and
+    // the substrate their QuickBooks invoice is known to carry, so that an
+    // upgrade it doesn't have yet shows. See libs/classSubstrates.js.
+    substrateId: { type: DataTypes.INTEGER, allowNull: true, references: { model: Product, key: 'id' } },
+    substrateColor: { type: DataTypes.ENUM( 'silver', 'gold' ) },
+    colorNotes: { type: DataTypes.TEXT },
+    orderId: { type: DataTypes.INTEGER, allowNull: true, references: { model: Order, key: 'id' } },
+    billedSubstrateId: { type: DataTypes.INTEGER, allowNull: true },
   },
   {
     timestamps: false,
@@ -66,5 +78,8 @@ LiveClassAttendee.belongsTo( LiveClass, {foreignKey: 'liveClassId'} )
 
 Person.hasMany( LiveClassAttendee, {foreignKey: 'customerId', as: 'LiveClassAttendees'} )
 LiveClassAttendee.belongsTo( Person, {foreignKey: 'customerId', as: 'Customer'} )
+
+LiveClassAttendee.belongsTo( Product, {foreignKey: 'substrateId', as: 'Substrate'} )
+LiveClassAttendee.belongsTo( Order, {foreignKey: 'orderId'} )
 
 export default LiveClassAttendee

@@ -20,6 +20,7 @@ import sequelize from '@/db/sequelize'
 import { auth } from '@/libs/auth'
 import { seedDiscountIfEligible } from '@/db/actions/person'
 import { occurrenceDateRange } from '@/utils/basicEventFormat'
+import { changeSeat, enrollSubstrate, markSubstrateBilled, removeClass, removeSeat, seatSubstrates, setSeatSubstrate, substrateOptions } from '@/libs/classSubstrates'
 import { addressFields, saveOwnedAddress } from '@/libs/addresses'
 
 // A class's Location with its Address, for every read that shows one
@@ -308,7 +309,7 @@ export async function deleteLiveClass( id )
   if( !liveClass )
     notFound()
 
-  await liveClass.destroy()
+  await removeClass( liveClass )
 }
 
 // --- Attendees (LiveClassAttendee, deliberately not "Student") -----------
@@ -342,16 +343,24 @@ export async function addLiveClassAttendee( liveClassId, data )
       email = email || customer?.email || null
     }
 
-    const attendee = await LiveClassAttendee.create( {
-      liveClassId,
-      customerId: data.customerId || null,
-      firstName,
-      lastName,
-      email,
-      status: data.status || 'enrolled',
-      discountPercent: null != data.discountPercent && '' !== data.discountPercent ? Number( data.discountPercent ) : null,
-      upgradeNotes: data.upgradeNotes || null,
-      notes: data.notes || null,
+    const attendee = await sequelize.transaction( async transaction => {
+      const seat = await LiveClassAttendee.create( {
+        liveClassId,
+        customerId: data.customerId || null,
+        firstName,
+        lastName,
+        email,
+        status: data.status || 'enrolled',
+        discountPercent: null != data.discountPercent && '' !== data.discountPercent ? Number( data.discountPercent ) : null,
+        upgradeNotes: data.upgradeNotes || null,
+        notes: data.notes || null,
+      }, {transaction} )
+
+      // Its included substrate, once it's really enrolled
+      if( seat.status === 'enrolled' )
+        await enrollSubstrate( seat, {}, transaction )
+
+      return seat
     } )
 
     // Only enrolled/completed seats count toward the discount threshold
@@ -373,7 +382,8 @@ export async function addLiveClassAttendee( liveClassId, data )
 
 // `updates` should only contain the fields being changed - passed
 // straight to Sequelize's update() so omitted fields are left alone,
-// same convention as updateSupplierProductPrice() in supplier.js.
+// same convention as updateSupplierProductPrice() in supplier.js. ->
+// {success, keptOn (see libs/classSubstrates.js's changeSeat())} or {error}.
 export async function updateLiveClassAttendee( id, updates )
 {
   const session = await auth()
@@ -382,17 +392,64 @@ export async function updateLiveClassAttendee( id, updates )
     unauthorized()
 
   await sequelize.sync()
-  const attendee = await LiveClassAttendee.findByPk( id )
 
-  if( !attendee )
-    notFound()
+  try
+  {
+    const {seat, keptOn} = await changeSeat( id, async (attendee, transaction) => {
+      await attendee.update( updates, {transaction} )
 
-  await attendee.update( updates )
+      // Enrolled at last, from the waiting list say, with no substrate chosen
+      if( updates.status === 'enrolled' && !attendee.substrateId )
+        await enrollSubstrate( attendee, {}, transaction )
+    } )
 
-  if( attendee.customerId && ['enrolled', 'completed'].includes( attendee.status ) )
-    await seedDiscountIfEligible( attendee.customerId )
+    if( seat.customerId && ['enrolled', 'completed'].includes( seat.status ) )
+      await seedDiscountIfEligible( seat.customerId )
 
-  return attendee.toJSON()
+    return {success: true, keptOn}
+  }
+  catch( error )
+  {
+    return {error: error.message}
+  }
+}
+
+// --- Substrates (see libs/classSubstrates.js) ---
+
+// {options: the products to choose from, seats: {seat id: what its row shows}}
+export async function readClassSubstrates( liveClassId )
+{
+  if( !await auth() )
+    unauthorized()
+
+  const [options, seats] = await Promise.all( [substrateOptions(), seatSubstrates( liveClassId )] )
+
+  return {options, seats}
+}
+
+// `changes`: {substrateId, substrateColor, colorNotes, giveTo} -> {success,
+// keptOn} or {error}
+export async function updateSeatSubstrate( id, changes )
+{
+  if( !await auth() )
+    unauthorized()
+
+  try
+  {
+    return {success: true, ...await setSeatSubstrate( id, changes )}
+  }
+  catch( error )
+  {
+    return {error: error.message}
+  }
+}
+
+export async function markSeatBilled( id )
+{
+  if( !await auth() )
+    unauthorized()
+
+  await markSubstrateBilled( id )
 }
 
 // Who a seat belongs to: `customerId` is an existing Person's id, 'new'
@@ -417,12 +474,12 @@ export async function setLiveClassAttendeeCustomer( id, {customerId, firstName, 
 
   try
   {
-    const linkedId = await sequelize.transaction( async transaction => {
+    const {seat: {customerId: linkedId}} = await changeSeat( id, async (attendee, transaction) => {
       if( !customerId )
       {
         await attendee.update( {customerId: null, ...details}, {transaction} )
 
-        return null
+        return
       }
 
       let customer
@@ -446,8 +503,6 @@ export async function setLiveClassAttendeeCustomer( id, {customerId, firstName, 
         throw new Error( 'That customer no longer exists' )
 
       await attendee.update( {customerId: customer.id, firstName: customer.firstName, lastName: customer.lastName, email: customer.email}, {transaction} )
-
-      return customer.id
     } )
 
     if( linkedId && ['enrolled', 'completed'].includes( attendee.status ) )
@@ -469,10 +524,13 @@ export async function removeLiveClassAttendee( id )
     unauthorized()
 
   await sequelize.sync()
-  const attendee = await LiveClassAttendee.findByPk( id )
 
-  if( !attendee )
-    notFound()
-
-  await attendee.destroy()
+  try
+  {
+    return {success: true, ...await removeSeat( id )}
+  }
+  catch( error )
+  {
+    return {error: error.message}
+  }
 }

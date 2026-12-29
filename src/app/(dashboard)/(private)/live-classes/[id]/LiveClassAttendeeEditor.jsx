@@ -5,6 +5,8 @@ import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
+import { toast } from 'react-toastify'
+
 import Autocomplete from '@mui/material/Autocomplete'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
@@ -27,6 +29,8 @@ import tableStyles from '@core/styles/table.module.css'
 import { useConfirm } from '@/contexts/confirmContext'
 import DateField from '@/components/DateField'
 import { unitInputProps } from '@/utils/units'
+import SubstrateCell from './SubstrateCell'
+import SubstrateDialog, { keptOnMessage } from './SubstrateDialog'
 
 const STATUS_OPTIONS = ['enrolled', 'waitlisted', 'cancelled', 'completed']
 
@@ -39,7 +43,7 @@ const NEW_CUSTOMER = {id: 'new', label: 'New customer from the name and email be
 // record at all. Same "separate mini-CRUD, not bundled into the parent
 // form" approach as products/BomEditor.jsx and the sibling
 // CustomerSourceEditor.jsx.
-export default function LiveClassAttendeeEditor( {liveClassId, attendees, customerOptions} )
+export default function LiveClassAttendeeEditor( {liveClassId, attendees, customerOptions, substrates} )
 {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -50,6 +54,7 @@ export default function LiveClassAttendeeEditor( {liveClassId, attendees, custom
   const [email, setEmail] = useState( '' )
   const [status, setStatus] = useState( 'enrolled' )
   const [error, setError] = useState( null )
+  const [substrateSeat, setSubstrateSeat] = useState( null )   // whose substrate is being changed
 
   // Notes/Upgrade Notes editing - a Dialog rather than inline table cells
   // like Status/Discount above, since both are free-text TEXT columns
@@ -140,10 +145,20 @@ export default function LiveClassAttendeeEditor( {liveClassId, attendees, custom
     })
   }
 
+  // Says why a change failed, or where a cancelled seat's half-made
+  // substrate went
+  function announce( result )
+  {
+    if( result?.error )
+      toast.error( result.error )
+    else if( result?.keptOn )
+      toast.info( keptOnMessage( result.keptOn ) )
+  }
+
   function handleStatusChange( attendeeId, newStatus )
   {
     startTransition( async () => {
-      await updateLiveClassAttendee( attendeeId, {status: newStatus} )
+      announce( await updateLiveClassAttendee( attendeeId, {status: newStatus} ) )
       router.refresh()
     })
   }
@@ -179,7 +194,7 @@ export default function LiveClassAttendeeEditor( {liveClassId, attendees, custom
       return
 
     startTransition( async () => {
-      await removeLiveClassAttendee( attendeeId )
+      announce( await removeLiveClassAttendee( attendeeId ) )
       router.refresh()
     })
   }
@@ -218,6 +233,7 @@ export default function LiveClassAttendeeEditor( {liveClassId, attendees, custom
               <th></th>
               <th>Email</th>
               <th>Status</th>
+              <th>Substrate</th>
               <th>Discount %</th>
               <th>Enrolled</th>
               <th>Notes</th>
@@ -261,6 +277,11 @@ export default function LiveClassAttendeeEditor( {liveClassId, attendees, custom
                   </FormControl>
                 </td>
                 <td>
+                  {substrates.seats[attendee.id] && (
+                    <SubstrateCell seat={attendee} view={substrates.seats[attendee.id]} disabled={isPending} onEdit={() => setSubstrateSeat( attendee )} />
+                  )}
+                </td>
+                <td>
                   <TextField
                     type='number'
                     size='small'
@@ -294,7 +315,7 @@ export default function LiveClassAttendeeEditor( {liveClassId, attendees, custom
               </tr>
             ) )}
             {0 === attendees.length && (
-              <tr><td colSpan={8}>No attendees added yet.</td></tr>
+              <tr><td colSpan={9}>No attendees added yet.</td></tr>
             )}
           </tbody>
         </table>
@@ -390,6 +411,17 @@ export default function LiveClassAttendeeEditor( {liveClassId, attendees, custom
           </Button>
         </DialogActions>
       </Dialog>
+
+      {substrateSeat && (
+        <SubstrateDialog
+          key={substrateSeat.id}
+          seat={substrateSeat}
+          view={substrates.seats[substrateSeat.id]}
+          options={substrates.options}
+          name={[substrateSeat.firstName, substrateSeat.lastName].filter( Boolean ).join( ' ' ) || 'Attendee'}
+          onClose={() => setSubstrateSeat( null )}
+        />
+      )}
 
       <Dialog open={Boolean( notesAttendee )} onClose={closeNotesDialog} fullWidth maxWidth='sm'>
         <DialogTitle>

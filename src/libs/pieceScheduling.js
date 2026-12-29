@@ -16,11 +16,18 @@ import { computeDefaultQuantities, convertToRateUnit } from './costFactors'
 // Gluing+Grouting is the finished-product path, Glass is hand-cutting
 // needed by either when glass doesn't arrive pre-cut.
 //
-// Both end at Ready - made, waiting to ship (no work, so no duration).
+// A substrate - a bare mirror frame, sold or used in a class as it is -
+// is only cut, sanded and given its glass.
+//
+// All end at Ready - made, waiting to ship (no work, so no duration).
 export const PHASE_SEQUENCES = {
   kit: ['Design', 'CNC', 'Sanding', 'Assembly', 'Glass', 'Finishing', 'Ready'],
   finished: ['Design', 'CNC', 'Sanding', 'Gluing', 'Grouting', 'Glass', 'Finishing', 'Ready'],
+  substrate: ['CNC', 'Sanding', 'Glass', 'Ready'],
 }
+
+// Bare mirror frames, by SKU ('MSMOv1822'), as they've no type of their own
+export const isSubstrate = product => /^MSM/i.test( product?.sku?.trim() ?? '' )
 
 // Every phase, least to most advanced, whichever sequence a Piece follows.
 export const PHASE_ORDER = ['Design', 'CNC', 'Sanding', 'Assembly', 'Gluing', 'Grouting', 'Glass', 'Finishing', 'Ready']
@@ -47,8 +54,18 @@ export const OWNER_ONLY_PHASES = new Set( ['Design', 'CNC', 'Sanding', 'Glass'] 
 
 export function getPhaseSequence( product )
 {
+  if( isSubstrate( product ) )
+    return PHASE_SEQUENCES.substrate
+
   return 'kit' === product?.type ? PHASE_SEQUENCES.kit : PHASE_SEQUENCES.finished
 }
+
+// The phase a new Piece of the product starts in
+export const firstPhase = product => getPhaseSequence( product )[0]
+
+// Glass is passed over when nothing needs hand-cutting (no hours for it) -
+// except a substrate's, which is always a step of its own.
+export const skipsGlass = (product, hours) => !isSubstrate( product ) && 0 === hours
 
 // A Piece's estimated duration for its current phase, in hours - reuses
 // computeDefaultQuantities() (the same function productCost.js's
