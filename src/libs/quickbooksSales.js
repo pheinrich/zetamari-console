@@ -137,7 +137,7 @@ export async function createQboDoc( channelOrderId, {dryRun = false} = {} )
     if( line.DetailType === 'SalesItemLineDetail' && line.SalesItemLineDetail.ItemRef.value !== 'SHIPPING_ITEM_ID' )
       line.SalesItemLineDetail.TaxCodeRef = {value: taxed ? 'TAX' : 'NON'}
 
-  const customerId = await qboCustomer( person, order, ownAddress ?? shipTo, dryRun )
+  const customerId = await qboCustomer( person, order, ownAddress ?? shipTo, warnings, dryRun )
   const email = order.buyerEmail || person.email || null
   const po = type === 'Estimate' ? order.externalOrderId : order.channel === 'etsy' ? `Etsy ${order.externalOrderId}` : null
 
@@ -537,8 +537,11 @@ async function etsyTransactionId( order, warnings )
 // Their QuickBooks customer: the one an earlier sale of theirs was made
 // for (a QuickBooks sale imported into the console, or a document made
 // from a Channel Order), else the one with their email, else the one
-// named as they are; else a new one.
-async function qboCustomer( person, order, address, dryRun )
+// named as they are; else a new one. People share emails, so one with
+// their email but another name isn't taken - moving a document to the
+// right customer afterwards detaches its payment in QuickBooks. That's
+// warned about, since it may be the same customer after all.
+async function qboCustomer( person, order, address, warnings, dryRun )
 {
   const earlier = await ChannelOrder.findOne( {
     where: {customerId: person.id, channel: 'quickbooks'},
@@ -563,16 +566,25 @@ async function qboCustomer( person, order, address, dryRun )
   }
 
   const email = person.email || order.buyerEmail
+  let otherName = null
 
   if( email )
   {
-    const [found] = await qboQuery( 'Customer', `SELECT * FROM Customer WHERE PrimaryEmailAddr = '${quote( email )}' AND Active = true` ).catch( () => [] )
+    const sharing = await qboQuery( 'Customer', `SELECT * FROM Customer WHERE PrimaryEmailAddr = '${quote( email )}' AND Active = true` ).catch( () => [] )
+
+    const found = sharing.find( c => isSameCustomer( person, c ) )
 
     if( found )
       return found.Id
+
+    otherName = sharing[0]?.DisplayName ?? null
   }
 
   const displayName = customerDisplayName( person )
+
+  const warnOfOther = how => otherName && warnings.push(
+    `${how} customer "${displayName}": QuickBooks has their email under "${otherName}". If that's the same customer, merge the two in QuickBooks` )
+
   const [byName] = await qboQuery( 'Customer', `SELECT * FROM Customer WHERE DisplayName = '${quote( displayName )}'` )
 
   if( byName )
@@ -580,8 +592,12 @@ async function qboCustomer( person, order, address, dryRun )
     if( byName.Active === false )
       throw new Error( `QuickBooks customer "${displayName}" is inactive - make them active there, or rename one of them` )
 
+    warnOfOther( 'Used' )
+
     return byName.Id
   }
+
+  warnOfOther( 'Made a new' )
 
   const customer = {
     DisplayName: displayName.slice( 0, 100 ),
@@ -597,6 +613,34 @@ async function qboCustomer( person, order, address, dryRun )
     return {new: customer}
 
   return (await qboSave( 'Customer', customer )).Id
+}
+
+// Whether a QuickBooks customer with someone's email is them, by name: the
+// same company or full name, or the same last name with first names that
+// start alike (Kim and Kimberly, Mary Beth and Mary). Someone with no name
+// has only their email to go by.
+export function isSameCustomer( person, customer )
+{
+  const words = text => (text ?? '').normalize( 'NFD' ).replace( /[\u0300-\u036f.'\u2019]/g, '' ).toLowerCase().match( /[a-z0-9]+/g ) ?? []
+  const plain = text => words( text ).filter( w => w !== 'and' ).join( ' ' )
+  const mine = [person.company, personName( person )].map( plain ).filter( Boolean )
+
+  if( !mine.length )
+    return true
+
+  const theirName = [customer.GivenName, customer.FamilyName].filter( Boolean ).join( ' ' )
+  const theirs = [customer.DisplayName, customer.CompanyName, theirName].map( plain ).filter( Boolean )
+
+  if( mine.some( name => theirs.includes( name ) ) )
+    return true
+
+  // Without separate name fields, the display name's last word is the last name
+  const parts = words( customer.DisplayName )
+  const last = plain( customer.FamilyName ) || (parts.at( -1 ) ?? '')
+  const first = customer.GivenName ? words( customer.GivenName ) : parts.slice( 0, -1 )
+  const alike = ( a, b ) => a === b || (a.length > 2 && b.length > 2 && a.slice( 0, 3 ) === b.slice( 0, 3 ))
+
+  return !!last && plain( person.lastName ) === last && words( person.firstName ).some( a => a !== 'and' && first.some( b => alike( a, b ) ) )
 }
 
 // --- Helpers ---
