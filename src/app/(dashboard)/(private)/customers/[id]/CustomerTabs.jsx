@@ -12,6 +12,7 @@ import CustomTabList from '@core/components/mui/TabList'
 const TABS = [
   { value: 'orders', label: 'Orders', icon: 'ri-shopping-cart-2-line' },
   { value: 'classes', label: 'Classes', icon: 'ri-graduation-cap-line' },
+  { value: 'images', label: 'Images', icon: 'ri-image-line' },
   { value: 'sources', label: 'Sources', icon: 'ri-links-line' },
 ]
 
