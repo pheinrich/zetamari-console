@@ -20,6 +20,7 @@ import sequelize from '@/db/sequelize'
 import { auth } from '@/libs/auth'
 import { seedDiscountIfEligible } from '@/db/actions/person'
 import { occurrenceDateRange } from '@/utils/basicEventFormat'
+import { linkClassInvoices, setSeatInvoice } from '@/libs/classInvoices'
 import { changeSeat, enrollSubstrate, markSubstrateBilled, removeClass, removeSeat, seatSubstrates, setSeatSubstrate, substrateOptions } from '@/libs/classSubstrates'
 import { addressFields, saveOwnedAddress } from '@/libs/addresses'
 
@@ -369,6 +370,9 @@ export async function addLiveClassAttendee( liveClassId, data )
     if( data.customerId && ['enrolled', 'completed'].includes( attendee.status ) )
       await seedDiscountIfEligible( data.customerId )
 
+    // Already invoiced in QuickBooks, perhaps - the daily check looks again
+    await linkClassInvoices( {id: attendee.id} ).catch( error => console.error( 'QuickBooks check failed:', error.message ) )
+
     return {success: true, id: attendee.id}
   }
   catch( error )
@@ -427,8 +431,9 @@ export async function readClassSubstrates( liveClassId )
   return {options, seats}
 }
 
-// `changes`: {substrateId, substrateColor, colorNotes, giveTo} -> {success,
-// keptOn} or {error}
+// `changes`: {substrateId, substrateColor, colorNotes, giveTo}, and
+// invoiceNumber to change the invoice it's linked to -> {success, keptOn} or
+// {error}
 export async function updateSeatSubstrate( id, changes )
 {
   if( !await auth() )
@@ -436,7 +441,30 @@ export async function updateSeatSubstrate( id, changes )
 
   try
   {
+    // First, as it can be refused: then nothing has changed
+    if( 'invoiceNumber' in changes )
+      await setSeatInvoice( id, changes.invoiceNumber )
+
     return {success: true, ...await setSeatSubstrate( id, changes )}
+  }
+  catch( error )
+  {
+    return {error: error.message}
+  }
+}
+
+// Asks QuickBooks now for the invoices of the class's hand-entered seats ->
+// {found: [{docNumber}]} or {error}
+export async function checkClassInvoices( liveClassId )
+{
+  if( !await auth() )
+    unauthorized()
+
+  try
+  {
+    const {found} = await linkClassInvoices( {liveClassId} )
+
+    return {found: [...new Map( found.map( f => [f.docNumber, f] ) ).values()]}
   }
   catch( error )
   {

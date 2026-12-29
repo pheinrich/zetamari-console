@@ -356,7 +356,7 @@ async function seatsByLine( order )
   const options = {include: [{model: Product, as: 'Substrate', attributes: ['id', 'sku', 'name']}], order: [['id', 'ASC']]}
   const standing = {status: {[Op.ne]: 'cancelled'}}
   const enrolled = await LiveClassAttendee.findAll( {...options, where: {...standing, channelOrderLineId: lines.map( l => l.id )}} )
-  const byHand = order.customerId ? await LiveClassAttendee.findAll( {...options, where: {...standing, channelOrderLineId: null, customerId: order.customerId, liveClassId: lines.map( l => l.liveClassId )}} ) : []
+  const byHand = order.customerId ? await LiveClassAttendee.findAll( {...options, where: {...standing, channelOrderLineId: null, qboInvoiceId: null, customerId: order.customerId, liveClassId: lines.map( l => l.liveClassId )}} ) : []
 
   return new Map( lines.map( l => [
     l.id,

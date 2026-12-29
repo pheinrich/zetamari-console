@@ -59,6 +59,11 @@ const LiveClassAttendee = sequelize.define(
     // added by hand. Unaccepting removes exactly these.
     channelOrderLineId: { type: DataTypes.INTEGER, allowNull: true },
 
+    // For one added by hand, the QuickBooks invoice it's billed on, once
+    // found there (libs/classInvoices.js).
+    qboInvoiceId: { type: DataTypes.STRING( 32 ) },
+    qboInvoiceNumber: { type: DataTypes.STRING( 32 ) },
+
     // What the student makes their piece on (null: nothing), its edge
     // (null: undecided) and their colors; the Order that gets it made; and
     // the substrate their QuickBooks invoice is known to carry, so that an
