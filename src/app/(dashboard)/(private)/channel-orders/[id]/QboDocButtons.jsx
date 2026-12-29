@@ -60,8 +60,9 @@ export function QboDocLinks( {qbo, suffix = ''} )
 }
 
 // Asks QuickBooks now, rather than waiting for the daily check, whether an
-// estimate has been invoiced. `check` is the page's server action.
-export function CheckQuickBooksButton( {check} )
+// estimate (or a class seat) has been invoiced. `check` is the page's server
+// action, `none` what to say when it finds nothing.
+export function CheckQuickBooksButton( {check, none = 'Not invoiced in QuickBooks yet'} )
 {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -79,7 +80,7 @@ export function CheckQuickBooksButton( {check} )
         router.refresh()
       }
       else
-        toast.info( 'Not invoiced in QuickBooks yet' )
+        toast.info( none )
     } )
   }
 

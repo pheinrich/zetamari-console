@@ -7,10 +7,11 @@ import CardContent from '@mui/material/CardContent'
 import Chip from '@mui/material/Chip'
 import Typography from '@mui/material/Typography'
 
-import { readClassSubstrates, readLiveClass } from '@/db/actions/liveClass'
+import { checkClassInvoices, readClassSubstrates, readLiveClass } from '@/db/actions/liveClass'
 import { readCustomers } from '@/db/actions/person'
 import { formatCurrency } from '../../products/productFormat'
 import { formatOccurrenceRange } from '@/utils/basicEventFormat'
+import { CheckQuickBooksButton } from '../../channel-orders/[id]/QboDocButtons'
 import CustomAvatar from '@core/components/mui/Avatar'
 import LiveClassDetailActions from './LiveClassDetailActions'
 import LiveClassAttendeeEditor from './LiveClassAttendeeEditor'
@@ -98,7 +99,11 @@ export default async function LiveClassPage( {params} )
 
         <Grid size={{ xs: 12 }}>
           <Card>
-            <CardHeader title='Attendees' subheader={making.length > 0 ? `${ready} of ${making.length} substrates ready` : undefined} />
+            <CardHeader
+              title='Attendees'
+              subheader={making.length > 0 ? `${ready} of ${making.length} substrates ready` : undefined}
+              action={Object.values( substrates.seats ).some( s => s.canCheck ) && <CheckQuickBooksButton check={checkClassInvoices.bind( null, liveClass.id )} none='No more invoices found in QuickBooks for this class' />}
+            />
             <CardContent>
               <LiveClassAttendeeEditor liveClassId={liveClass.id} attendees={attendees} customerOptions={customers} substrates={substrates} />
             </CardContent>

@@ -2,10 +2,12 @@ import { createHash, timingSafeEqual } from 'crypto'
 
 import { NextResponse } from 'next/server'
 
+import { linkClassInvoices } from '@/libs/classInvoices'
 import { linkInvoicesOfEstimates } from '@/libs/quickbooksDocs'
 
 // The daily check for invoices made in QuickBooks from the console's
-// estimates (libs/quickbooksDocs.js), run by Vercel's cron (vercel.json).
+// estimates (libs/quickbooksDocs.js), and for class seats entered by hand
+// (libs/classInvoices.js), run by Vercel's cron (vercel.json).
 // Vercel sends CRON_SECRET as a Bearer token when that variable is set;
 // without it this refuses everything rather than running open.
 export const runtime = 'nodejs'
@@ -25,10 +27,11 @@ export async function GET( request )
   try
   {
     const {checked, found} = await linkInvoicesOfEstimates()
+    const seats = await linkClassInvoices()
 
-    console.log( `QuickBooks check: ${checked} estimates, ${found.length} invoices found` )
+    console.log( `QuickBooks check: ${checked} estimates, ${found.length} invoices found; ${seats.checked} class seats, ${seats.found.length} found` )
 
-    return NextResponse.json( {checked, found: found.length} )
+    return NextResponse.json( {checked, found: found.length, seatsChecked: seats.checked, seatsFound: seats.found.length} )
   }
   catch( error )
   {

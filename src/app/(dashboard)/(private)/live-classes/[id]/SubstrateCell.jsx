@@ -15,13 +15,13 @@ import { markSeatBilled } from '@/db/actions/liveClass'
 const EDGE_LABELS = {silver: 'Silver', gold: 'Gold'}
 
 // A class seat's substrate on the roster: what it is, its edge and colors,
-// how far along it is (linked to the Order that makes it), and a reminder
-// while its QuickBooks invoice still has to be changed to match.
+// how far along it is (linked to the Order that makes it), its QuickBooks
+// invoice when that's known, and a reminder while the invoice still has to be changed to match.
 export default function SubstrateCell( {seat, view, disabled, onEdit} )
 {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
-  const {product, billing} = view
+  const {product, billing, invoice} = view
 
   function markBilled()
   {
@@ -53,6 +53,9 @@ export default function SubstrateCell( {seat, view, disabled, onEdit} )
             label={`${view.fromStock ? 'From inventory' : view.phase ?? 'Not on its order'} - Order #${view.orderId}`}
           />
         )}
+        {invoice && (
+          <Typography component='a' variant='body2' color='primary.main' href={invoice.url} target='_blank' rel='noopener noreferrer'>Invoice {invoice.label}</Typography>
+        )}
         {billing && (
           <div className='flex flex-col items-start'>
             <Typography variant='body2' color='warning.main'>
@@ -60,10 +63,7 @@ export default function SubstrateCell( {seat, view, disabled, onEdit} )
               {billing.was ? `${billing.was} is now ` : 'add '}
               {product ? billing.sku ?? product.name : 'no substrate'}
             </Typography>
-            <div className='flex flex-wrap gap-1'>
-              {billing.url && <Button size='small' component='a' href={billing.url} target='_blank' rel='noopener noreferrer'>Open invoice {billing.label}</Button>}
-              <Button size='small' color='secondary' disabled={isPending} onClick={markBilled}>Mark updated</Button>
-            </div>
+            <Button size='small' color='secondary' disabled={isPending} onClick={markBilled}>Mark updated</Button>
           </div>
         )}
       </div>

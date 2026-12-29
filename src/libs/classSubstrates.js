@@ -74,7 +74,7 @@ async function lockSeat( id, transaction )
 
 // The sale a seat was bought in: the one it was enrolled from or, for one
 // entered by hand before its sale arrived, the customer's for the class.
-async function saleOf( seat, transaction )
+export async function saleOf( seat, transaction )
 {
   const where = seat.channelOrderLineId ? {id: seat.channelOrderLineId} : seat.customerId ? {liveClassId: seat.liveClassId} : null
 
@@ -320,12 +320,13 @@ export async function substrateOptions()
 }
 
 // Each of a class's seats' substrates, as its page shows them -> {seat id:
-// {product, orderId, phase, started, takers, billing}}.
+// {product, invoice, canCheck, orderId, phase, started, takers, billing}}.
 //
 // `phase` is where its piece is, 'Ready' for a base from inventory, null
 // with no Order. `takers` are the other seats that could have its piece if
 // it were swapped: waiting for the same, theirs not started. `billing`, on
-// a seat whose invoice still needs its change, is {sku, was, url, label}.
+// a seat whose invoice (`invoice`, {url, label}, when it's known) still needs
+// its change, is {sku, was}.
 export async function seatSubstrates( liveClassId )
 {
   const liveClass = await LiveClass.findByPk( liveClassId, {include: [WITH_DATES]} )
@@ -364,12 +365,16 @@ export async function seatSubstrates( liveClassId )
     // The included one costs nothing, so having it, or none, bills the same
     const free = id => !id || id === includedId
     const owed = ['enrolled', 'completed'].includes( seat.status ) && seat.substrateId !== seat.billedSubstrateId && !(free( seat.substrateId ) && free( seat.billedSubstrateId ))
-    const sale = owed ? await saleOf( seat ) : null
+    const sale = seat.qboInvoiceId ? null : await saleOf( seat )
     const docs = sale?.QboDocs ?? []
     const doc = docs.find( d => d.type === 'Invoice' ) ?? docs[0]
 
     return [seat.id, {
       product,
+      invoice: seat.qboInvoiceId ? seatInvoice( seat ) : doc ? {url: qboDocUrl( doc.type, doc.qboId ), label: doc.docNumber ?? doc.qboId} : null,
+
+      // Its invoice may yet turn up in QuickBooks (libs/classInvoices.js)
+      canCheck: !seat.qboInvoiceId && !sale && seat.status === 'enrolled' && isUpcoming( liveClass ),
       orderId: seat.orderId,
       phase,
       fromStock,
@@ -382,13 +387,16 @@ export async function seatSubstrates( liveClassId )
 
       // With a sale that has no invoice yet, that'll have it from the start
       billing: owed && (!sale || doc)
-        ? {sku: upgradeSkuOf( product ), was: billedById.get( seat.billedSubstrateId )?.name ?? null, url: doc ? qboDocUrl( doc.type, doc.qboId ) : null, label: doc ? doc.docNumber ?? doc.qboId : null}
+        ? {sku: upgradeSkuOf( product ), was: billedById.get( seat.billedSubstrateId )?.name ?? null}
         : null,
     }]
   } ) )
 
   return Object.fromEntries( views )
 }
+
+// The invoice a hand-entered seat is linked to -> {url, label}
+export const seatInvoice = seat => ({url: qboDocUrl( 'Invoice', seat.qboInvoiceId ), label: seat.qboInvoiceNumber ?? seat.qboInvoiceId})
 
 // Someone has put the seat's substrate on its invoice.
 export async function markSubstrateBilled( id )

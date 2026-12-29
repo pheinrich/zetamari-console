@@ -110,8 +110,10 @@ async function isLive( entity, id )
 {
   const [found] = await byId( entity, [id] )
 
-  return !!found && !(Number( found.TotalAmt ) === 0 && /^void(ed)?\b/i.test( found.PrivateNote ?? '' ))
+  return !!found && !isVoided( found )
 }
+
+export const isVoided = doc => Number( doc.TotalAmt ) === 0 && /^void(ed)?\b/i.test( doc.PrivateNote ?? '' )
 
 async function byId( entity, ids )
 {

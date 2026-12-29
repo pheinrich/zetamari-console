@@ -17,6 +17,7 @@ import Shipment, { ShipmentLine } from '@/db/models/Shipment'
 import StockItem from '@/db/models/StockItem'
 import { makesPieces } from '@/libs/channelOrders/accept'
 import * as orderLines from '@/libs/orderLines'
+import { seatInvoice } from '@/libs/classSubstrates'
 import { recordDirectSale } from '@/libs/directSales'
 import { firstPhase } from '@/libs/pieceScheduling'
 import LiveClass from '@/db/models/LiveClass'
@@ -485,6 +486,7 @@ export async function readOrder( id )
   return {
     ...withAtRisk( json ),
     ChannelOrders: channelOrders,
+    classInvoices: [...new Map( seats.filter( s => s.qboInvoiceId ).map( s => [s.qboInvoiceId, seatInvoice( s )] ) ).values()],
     liveClasses: [...new Map( seats.map( s => [s.liveClassId, s.LiveClass.toJSON()] ) ).values()],
     qbo: channelOrders.length || seats.length ? null : {becomes: qboDocTypeFor( DIRECT_CHANNEL, [] )},
     packedOn: fulfillment.packedOn,

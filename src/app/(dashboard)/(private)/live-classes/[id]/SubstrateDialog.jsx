@@ -43,6 +43,7 @@ export default function SubstrateDialog( {seat, view, options, name, onClose} )
   const [substrate, setSubstrate] = useState( view.product )
   const [edge, setEdge] = useState( seat.substrateColor ?? '' )
   const [colorNotes, setColorNotes] = useState( seat.colorNotes ?? '' )
+  const [invoiceNumber, setInvoiceNumber] = useState( seat.qboInvoiceNumber ?? '' )
   const [giveTo, setGiveTo] = useState( 'stock' )
 
   const changed = (substrate?.id ?? null) !== (view.product?.id ?? null)
@@ -57,6 +58,7 @@ export default function SubstrateDialog( {seat, view, options, name, onClose} )
         substrateId: substrate?.id ?? null,
         substrateColor: edge || null,
         colorNotes,
+        ...(invoiceNumber.trim() !== (seat.qboInvoiceNumber ?? '') && {invoiceNumber}),
         giveTo: changed && view.started && giveTo !== 'stock' ? Number( giveTo ) : null,
       } ).catch( error => ({error: error.message}) )
 
@@ -105,6 +107,15 @@ export default function SubstrateDialog( {seat, view, options, name, onClose} )
         </div>
 
         <TextField fullWidth multiline minRows={2} label='Color notes' value={colorNotes} onChange={e => setColorNotes( e.target.value )} />
+        {!seat.channelOrderLineId && (
+          <TextField
+            size='small'
+            label='QuickBooks invoice number'
+            value={invoiceNumber}
+            onChange={e => setInvoiceNumber( e.target.value )}
+            helperText='Found by itself when it&apos;s due on the first day of class and names them. Otherwise, enter it here.'
+          />
+        )}
         {seat.upgradeNotes && <Typography variant='body2' color='text.secondary'>Upgrade notes: {seat.upgradeNotes}</Typography>}
       </DialogContent>
       <DialogActions>
