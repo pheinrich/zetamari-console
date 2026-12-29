@@ -4,7 +4,8 @@ import { customerDisplayName } from '@/utils/customerName'
 // What goes on the Plan tab's tracking sheets: the Pieces that still have
 // to go through one phase, gathered into rows of what's made alike.
 
-// A bare frame, sold without any mosaic. Only its SKU says so: these have
+// A bare frame, sold without any mosaic: only its ball chain is glued, which
+// the Gluing sheet leaves out. Only its SKU says so: these have
 // no product type, and so the finished goods' phases.
 const isBareFrame = product => /^MS/.test( product?.sku ?? '' )
 
