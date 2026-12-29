@@ -4,7 +4,9 @@
  *
  *  1. The history import's own record: every QuickBooks Channel Order's
  *     notes name the receipt or invoice it copies, and a dismissed copy's
- *     also name the Order(s) whose channel sale it duplicates.
+ *     also name the Order(s) whose channel sale it duplicates. Those were
+ *     paired by customer and products, so where the document's P.O. Number
+ *     names another sale, that one is taken instead, and reported.
  *  2. For sales still without a document, the channel's order number in
  *     the document itself: an estimate's or invoice's P.O. Number, or a
  *     sales receipt's reference number, which is Squarespace's order
@@ -98,6 +100,15 @@ try
     counts[`${how}: ${type}`] = (counts[`${how}: ${type}`] ?? 0) + 1
   }
 
+  // The accepted sales whose order number is in a document's P.O. Number
+  // (not Squarespace or Etsy, whose documents don't name them that way)
+  const byNumber = Map.groupBy(
+    sales.filter( s => s.status === 'accepted' && !['quickbooks', 'direct', 'squarespace', 'etsy'].includes( s.channel ) ),
+    s => s.externalOrderId.toUpperCase(),
+  )
+
+  const namedBy = doc => [...new Set( (poNumber( doc ).toUpperCase().match( /[A-Z0-9-]+/g ) ?? []).flatMap( t => byNumber.get( t ) ?? [] ) )]
+
   // 1. The import's record
   for( const sale of sales.filter( s => s.channel === 'quickbooks' ) )
   {
@@ -117,6 +128,14 @@ try
 
       targets = [...new Set( orderIds.flatMap( o => (salesOfOrder.get( o ) ?? []).map( l => l.channelOrderId ) ) )]
         .filter( t => saleById.get( t ).status === 'accepted' )
+
+      const named = namedBy( docs.get( `${TYPES[kind]} ${id}` ) )
+
+      if( named.length === 1 && !targets.includes( named[0].id ) )
+      {
+        report.push( `QuickBooks ${kind} ${sale.externalOrderId}: names ${named[0].channel} ${named[0].externalOrderId}, not ${targets.map( t => saleById.get( t ).externalOrderId ).join( ', ' ) || 'any sale'} as imported` )
+        targets = [named[0].id]
+      }
     }
 
     if( targets.length === 1 )
@@ -126,8 +145,7 @@ try
   }
 
   // 2. The channel's order number, for sales with no document yet
-  const without = sales.filter( s => s.status === 'accepted' && !['quickbooks', 'direct'].includes( s.channel ) && !has.has( s.id ) )
-  const byNumber = Map.groupBy( without, s => s.externalOrderId.toUpperCase() )
+  const without = new Set( sales.filter( s => s.status === 'accepted' && !has.has( s.id ) ) )
   const taken = new Set( [...has.values()].flatMap( s => [...s] ) )
 
   for( const [key, doc] of docs )
@@ -137,12 +155,9 @@ try
     if( taken.has( key ) )
       continue
 
-    const tokens = type === 'SalesReceipt'
-      ? [doc.PaymentRefNum?.trim()]
-      : poNumber( doc ).toUpperCase().match( /[A-Z0-9-]+/g ) ?? []
-
-    const matches = [...new Set( tokens.flatMap( t => byNumber.get( t ) ?? [] ) )]
-      .filter( s => type === 'SalesReceipt' ? s.channel === 'squarespace' && Math.abs( Number( s.total ) - doc.TotalAmt ) <= TOLERANCE : s.channel !== 'squarespace' && s.channel !== 'etsy' )
+    const matches = (type === 'SalesReceipt'
+      ? sales.filter( s => s.channel === 'squarespace' && s.externalOrderId === doc.PaymentRefNum?.trim() && Math.abs( Number( s.total ) - doc.TotalAmt ) <= TOLERANCE )
+      : namedBy( doc )).filter( s => without.has( s ) )
 
     if( matches.length === 1 )
       link( matches[0].id, type, doc.Id, 'order number' )
