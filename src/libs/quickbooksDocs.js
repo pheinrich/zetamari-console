@@ -1,4 +1,6 @@
+import ChannelOrder from '@/db/models/ChannelOrder'
 import QuickBooksDoc from '@/db/models/QuickBooksDoc'
+import sequelize from '@/db/sequelize'
 import { qboEnvironment, qboQuery } from '@/libs/quickbooks'
 
 // The QuickBooks documents a sale is linked to, and finding the invoices
@@ -66,6 +68,49 @@ export async function linkInvoicesOfEstimates( channelOrderIds = null )
     await QuickBooksDoc.bulkCreate( found, {ignoreDuplicates: true} )
 
   return {checked: estimateIds.length, found: found.map( ({channelOrderId, docNumber}) => ({channelOrderId, docNumber}) )}
+}
+
+const DOC_NAMES = {SalesReceipt: 'Sales Receipt', Invoice: 'Invoice', Estimate: 'Estimate', Payment: 'payment'}
+
+// Forgets one of a sale's documents (a QuickBooksDoc's id) once it's been
+// deleted or voided in QuickBooks, so another can be started. Throws when
+// it's still there, or QuickBooks can't say. An invoice's payment must be
+// gone as well: a new invoice would record it a second time.
+// -> {type, docNumber}
+export async function unlinkQboDoc( id )
+{
+  const doc = await QuickBooksDoc.findByPk( id, {include: [{model: ChannelOrder, attributes: ['id', 'qboPaymentId']}]} )
+
+  if( !doc )
+    throw new Error( 'It\'s already unlinked' )
+
+  const name = `${DOC_NAMES[doc.type]} ${doc.docNumber ?? doc.qboId}`
+
+  if( await isLive( doc.type, doc.qboId ) )
+    throw new Error( `${name} is still in QuickBooks - delete or void it there first` )
+
+  const paymentId = doc.type === 'Invoice' ? doc.ChannelOrder.qboPaymentId : null
+
+  if( paymentId && await isLive( 'Payment', paymentId ) )
+    throw new Error( `${name} is gone, but its payment is still in QuickBooks - delete or void that too, or a new invoice would record it twice` )
+
+  await sequelize.transaction( async transaction => {
+    await doc.destroy( {transaction} )
+
+    if( paymentId )
+      await ChannelOrder.update( {qboPaymentId: null}, {where: {id: doc.channelOrderId, qboPaymentId: paymentId}, transaction} )
+  } )
+
+  return {type: doc.type, docNumber: doc.docNumber ?? doc.qboId}
+}
+
+// Whether QuickBooks still has it, and not voided (which leaves it there,
+// at $0, its memo starting "Voided", or "VOID:" when done by hand).
+async function isLive( entity, id )
+{
+  const [found] = await byId( entity, [id] )
+
+  return !!found && !(Number( found.TotalAmt ) === 0 && /^void(ed)?\b/i.test( found.PrivateNote ?? '' ))
 }
 
 async function byId( entity, ids )
