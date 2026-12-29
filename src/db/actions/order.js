@@ -9,15 +9,17 @@ import GroutingDay from '@/db/models/GroutingDay'
 import Order from '@/db/models/Order'
 import OrderProduct from '@/db/models/OrderProduct'
 import Piece from '@/db/models/Piece'
-import ChannelOrder from '@/db/models/ChannelOrder'
+import ChannelOrder, { ChannelOrderOrder } from '@/db/models/ChannelOrder'
 import ChannelOrderLine from '@/db/models/ChannelOrderLine'
 import Product from '@/db/models/Product'
+import QuickBooksDoc from '@/db/models/QuickBooksDoc'
 import Shipment, { ShipmentLine } from '@/db/models/Shipment'
 import StockItem from '@/db/models/StockItem'
 import { makesPieces } from '@/libs/channelOrders/accept'
 import * as orderLines from '@/libs/orderLines'
 import { recordDirectSale } from '@/libs/directSales'
-import { createQboDoc, DIRECT_CHANNEL, qboDocTypeFor, qboDocUrl } from '@/libs/quickbooksSales'
+import { linkInvoicesOfEstimates, qboDocsView, qboDocUrl } from '@/libs/quickbooksDocs'
+import { createQboDoc, DIRECT_CHANNEL, qboDocTypeFor } from '@/libs/quickbooksSales'
 import { orderShipDate } from '@/utils/shipDate'
 import { orderFulfillment, shipmentStep } from '@/utils/shipments'
 import sequelize from '@/db/sequelize'
@@ -169,6 +171,27 @@ export async function startOrderQboDoc( orderId, channelOrderId = null )
     const doc = await createQboDoc( saleId )
 
     return {success: true, ...doc, url: qboDocUrl( doc.type, doc.id )}
+  }
+  catch( error )
+  {
+    return {error: error.message}
+  }
+}
+
+// Looks for invoices made in QuickBooks from its sales' estimates ->
+// {success, checked, found: [{channelOrderId, docNumber}]} or {error}.
+export async function checkOrderQbo( id )
+{
+  const session = await auth()
+
+  if( !session )
+    unauthorized()
+
+  try
+  {
+    const links = await ChannelOrderOrder.findAll( {where: {orderId: id}} )
+
+    return {success: true, ...await linkInvoicesOfEstimates( links.map( l => l.channelOrderId ) )}
   }
   catch( error )
   {
@@ -367,9 +390,9 @@ export async function readOrder( id )
     GroutingDay,
     {   // accepted from - several once combined
       model: ChannelOrder,
-      attributes: ['id', 'channel', 'externalOrderId', 'shippingMethod', 'qboDocType', 'qboDocId', 'qboDocNumber'],
+      attributes: ['id', 'channel', 'externalOrderId', 'shippingMethod'],
       through: {attributes: []},
-      include: [{model: ChannelOrderLine, as: 'Lines', attributes: ['id', 'liveClassId', 'description']}],
+      include: [{model: ChannelOrderLine, as: 'Lines', attributes: ['id', 'liveClassId', 'description']}, {model: QuickBooksDoc, as: 'QboDocs'}],
     },
   ]} )
 
@@ -442,12 +465,12 @@ export async function readOrder( id )
 
   const json = order.toJSON()
 
-  // Each sale's QuickBooks document: its link, or the one it would start.
+  // Each sale's QuickBooks documents: their links, or the one it would start.
   // An Order entered by hand has no sale yet; starting its Invoice records
   // one (libs/directSales.js).
-  const channelOrders = json.ChannelOrders.map( ({Lines, ...c}) => ({
+  const channelOrders = json.ChannelOrders.map( ({Lines, QboDocs, ...c}) => ({
     ...c,
-    qbo: {becomes: c.qboDocId ? null : qboDocTypeFor( c.channel, Lines ), url: qboDocUrl( c.qboDocType, c.qboDocId )},
+    qbo: {becomes: QboDocs.length ? null : qboDocTypeFor( c.channel, Lines ), ...qboDocsView( QboDocs )},
   }) )
 
   return {

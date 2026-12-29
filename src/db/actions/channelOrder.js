@@ -12,10 +12,12 @@ import LiveClass from '@/db/models/LiveClass'
 import LiveClassAttendee from '@/db/models/LiveClassAttendee'
 import Person from '@/db/models/Person'
 import Product from '@/db/models/Product'
+import QuickBooksDoc from '@/db/models/QuickBooksDoc'
 import sequelize from '@/db/sequelize'
 import { seedDiscountIfEligible } from '@/db/actions/person'
 import { qboConnection } from '@/libs/quickbooks'
-import { createQboDoc, qboDocTypeFor, qboDocUrl } from '@/libs/quickbooksSales'
+import { linkInvoicesOfEstimates, qboDocsView, qboDocUrl } from '@/libs/quickbooksDocs'
+import { createQboDoc, qboDocTypeFor } from '@/libs/quickbooksSales'
 import { markOrdersScheduleStale } from '@/db/actions/scheduling'
 import { acceptChannelOrder as accept, isClassSeatLine, previewAccept, unacceptChannelOrder as unaccept } from '@/libs/channelOrders/accept'
 import { liveClassOptions } from '@/libs/channelOrders/classSeats'
@@ -101,7 +103,7 @@ export async function readChannelOrder( id )
   await requireSession()
 
   const order = await ChannelOrder.findByPk( id, {
-    include: [{model: ChannelOrderLine, as: 'Lines', include: [{model: Product, attributes: ['id', 'name', 'sku']}, {model: LiveClass, attributes: ['id', 'name']}]}],
+    include: [{model: ChannelOrderLine, as: 'Lines', include: [{model: Product, attributes: ['id', 'name', 'sku']}, {model: LiveClass, attributes: ['id', 'name']}]}, {model: QuickBooksDoc, as: 'QboDocs'}],
     order: [[{model: ChannelOrderLine, as: 'Lines'}, 'position', 'ASC']],
   } )
 
@@ -126,7 +128,7 @@ export async function readChannelOrder( id )
     liveClassIds: [...new Set( seats.map( a => a.liveClassId ) )],
     qbo: {
       becomes: qboDocTypeFor( order.channel, order.Lines ),
-      url: qboDocUrl( order.qboDocType, order.qboDocId ),
+      ...qboDocsView( order.QboDocs ),
     },
   }
 }
@@ -234,7 +236,7 @@ export async function readAcceptPreview( id )
 {
   await requireSession()
 
-  const order = await ChannelOrder.findByPk( id )
+  const order = await ChannelOrder.findByPk( id, {include: [{model: QuickBooksDoc, as: 'QboDocs', attributes: ['id']}]} )
 
   if( !order )
     notFound()
@@ -244,7 +246,7 @@ export async function readAcceptPreview( id )
   // What QuickBooks document accepting can start, when it's connected
   const type = qboDocTypeFor( order.channel, preview.lines.map( l => ({liveClassId: l.classSeat ? true : null}) ) )
 
-  return {...preview, qbo: type && !order.qboDocId ? {type, connected: connection.connected, environment: connection.environment} : null}
+  return {...preview, qbo: type && !order.QboDocs.length ? {type, connected: connection.connected, environment: connection.environment} : null}
 }
 
 // People matching typed text by name, company or email - for choosing a
@@ -310,6 +312,22 @@ export async function createChannelOrderQboDoc( id )
   try
   {
     return {success: true, ...withQboUrl( await createQboDoc( id ) )}
+  }
+  catch( error )
+  {
+    return {error: error.message}
+  }
+}
+
+// Looks for the invoice made in QuickBooks from its estimate ->
+// {success, checked, found: [{channelOrderId, docNumber}]} or {error}.
+export async function checkChannelOrderQbo( id )
+{
+  await requireSession()
+
+  try
+  {
+    return {success: true, ...await linkInvoicesOfEstimates( [id] )}
   }
   catch( error )
   {

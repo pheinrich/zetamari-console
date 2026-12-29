@@ -9,12 +9,11 @@ import { toast } from 'react-toastify'
 
 import Button from '@mui/material/Button'
 
-import { deleteOrder, startOrderQboDoc } from '@/db/actions/order'
+import { checkOrderQbo, deleteOrder, startOrderQboDoc } from '@/db/actions/order'
 import { useConfirm } from '@/contexts/confirmContext'
 import { channelLabel } from '../../channel-orders/channelOrderFormat'
 import { announceQbo } from '../../channel-orders/[id]/AcceptDialog'
-
-const QBO_LABELS = {SalesReceipt: 'Sales Receipt', Invoice: 'Invoice', Estimate: 'Estimate'}
+import { CheckQuickBooksButton, QBO_LABELS, QboDocLinks } from '../../channel-orders/[id]/QboDocButtons'
 
 export default function OrderDetailActions( {order} )
 {
@@ -60,10 +59,8 @@ export default function OrderDetailActions( {order} )
 
   return (
     <div className='flex flex-wrap gap-4'>
-      {order.ChannelOrders.map( c => c.qbo.url ? (
-        <Button key={c.id} component='a' href={c.qbo.url} target='_blank' rel='noopener noreferrer' variant='outlined' startIcon={<i className='ri-book-2-line' />}>
-          QuickBooks {QBO_LABELS[c.qboDocType]} {c.qboDocNumber}{of( c )}
-        </Button>
+      {order.ChannelOrders.map( c => c.qbo.docs.length ? (
+        <QboDocLinks key={c.id} qbo={c.qbo} suffix={of( c )} />
       ) : c.qbo.becomes && (
         <Button key={c.id} variant='outlined' disabled={isPending} onClick={() => startQboDoc( c.id )} startIcon={<i className='ri-book-2-line' />}>
           Start QuickBooks {QBO_LABELS[c.qbo.becomes]}{of( c )}
@@ -74,6 +71,7 @@ export default function OrderDetailActions( {order} )
           Start QuickBooks {QBO_LABELS[order.qbo.becomes]}
         </Button>
       )}
+      {order.ChannelOrders.some( c => c.qbo.canCheck ) && <CheckQuickBooksButton check={() => checkOrderQbo( order.id )} />}
       <Button variant='outlined' color='secondary' component={Link} href={`/orders/${order.id}/edit`}>
         Edit
       </Button>

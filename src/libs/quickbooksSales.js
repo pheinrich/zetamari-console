@@ -7,12 +7,13 @@ import ChannelOrderLine from '@/db/models/ChannelOrderLine'
 import LiveClass from '@/db/models/LiveClass'
 import Person from '@/db/models/Person'
 import Product from '@/db/models/Product'
+import QuickBooksDoc from '@/db/models/QuickBooksDoc'
 import Role from '@/db/models/Role'
 import '@/db/models/PersonRole'
 import { isClassSeatLine } from '@/libs/channelOrders/accept'
 import { localDate } from '@/libs/channelOrders/classSeats'
 import { fetchEtsyReceipt } from '@/libs/channelOrders/etsyApi'
-import { qboEnvironment, qboQuery, qboSave } from '@/libs/quickbooks'
+import { qboQuery, qboSave } from '@/libs/quickbooks'
 import { customerDisplayName, personName } from '@/utils/customerName'
 
 // The QuickBooks document an accepted Channel Order becomes - see
@@ -83,14 +84,6 @@ export function qboDocTypeFor( channel, lines )
   return 'Estimate'
 }
 
-// The document in QuickBooks' own web app.
-export function qboDocUrl( type, id )
-{
-  const host = qboEnvironment() === 'production' ? 'https://qbo.intuit.com' : 'https://app.sandbox.qbo.intuit.com'
-
-  return type && id ? `${host}/app/${type.toLowerCase()}?txnId=${id}` : null
-}
-
 // Makes it, for an accepted Channel Order that has none yet ->
 // {type, id, docNumber, total, paymentId, warnings}. Throws, having made
 // nothing, when an item or setting can't be found; the customer is the
@@ -105,7 +98,7 @@ export async function createQboDoc( channelOrderId, {dryRun = false} = {} )
     include: [{
       model: ChannelOrderLine, as: 'Lines',
       include: [{model: Product, attributes: ['id', 'sku', 'name']}, {model: LiveClass, attributes: ['id', 'sku', 'name'], include: [{model: BasicEvent, attributes: ['startDatetime']}]}],
-    }],
+    }, {model: QuickBooksDoc, as: 'QboDocs'}],
     order: [[{model: ChannelOrderLine, as: 'Lines'}, 'position', 'ASC']],
   } )
 
@@ -115,8 +108,8 @@ export async function createQboDoc( channelOrderId, {dryRun = false} = {} )
   if( !dryRun && (order.status !== 'accepted' || !order.customerId) )
     throw new Error( 'Accept the order first - its QuickBooks customer is the one it was accepted for' )
 
-  if( order.qboDocId )
-    throw new Error( `It's already QuickBooks ${QBO_DOC_LABELS[order.qboDocType]} ${order.qboDocNumber ?? order.qboDocId}` )
+  if( order.QboDocs.length )
+    throw new Error( `It's already QuickBooks ${order.QboDocs.map( d => `${QBO_DOC_LABELS[d.type]} ${d.docNumber ?? d.qboId}` ).join( ' and ' )}` )
 
   const type = qboDocTypeFor( order.channel, order.Lines )
 
@@ -207,7 +200,8 @@ export async function createQboDoc( channelOrderId, {dryRun = false} = {} )
   const saved = await qboSave( type, doc )
   const result = {type, id: saved.Id, docNumber: saved.DocNumber ?? null, total: saved.TotalAmt, paymentId: null, warnings}
 
-  await order.update( {qboDocType: type, qboDocId: saved.Id, qboDocNumber: saved.DocNumber ?? null, qboCustomerId: customerId} )
+  await QuickBooksDoc.create( {channelOrderId: order.id, type, qboId: saved.Id, docNumber: saved.DocNumber ?? null} )
+  await order.update( {qboCustomerId: customerId} )
 
   const expected = expectedTotal( order )
 
