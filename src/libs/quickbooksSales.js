@@ -13,7 +13,7 @@ import '@/db/models/PersonRole'
 import { isClassSeatLine } from '@/libs/channelOrders/accept'
 import { localDate } from '@/libs/channelOrders/classSeats'
 import { fetchEtsyReceipt } from '@/libs/channelOrders/etsyApi'
-import { qboQuery, qboSave } from '@/libs/quickbooks'
+import { qboEnvironment, qboQuery, qboSave } from '@/libs/quickbooks'
 import { customerDisplayName, personName } from '@/utils/customerName'
 
 // The QuickBooks document an accepted Channel Order becomes - see
