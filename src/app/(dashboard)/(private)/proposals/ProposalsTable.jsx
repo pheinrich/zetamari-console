@@ -67,7 +67,12 @@ export default function ProposalsTable( {proposals} )
                   <td>{p.pieceCount}</td>
                   <td><When at={p.createdAt} /></td>
                   <td>{p.shares.last ? <When at={p.shares.last} /> : 'Not yet'}</td>
-                  <td>{p.views.count}</td>
+                  <td>
+                    <div className='flex items-center gap-2'>
+                      {p.views.count}
+                      {p.newViews > 0 && <Chip size='small' color='error' label={`${p.newViews} new`} />}
+                    </div>
+                  </td>
                   <td><When at={p.views.last} /></td>
                 </tr>
               ) )}

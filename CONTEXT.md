@@ -16,7 +16,7 @@ A copy of a Visualizer lightbox shared with a client by an unguessable link, ope
 _Avoid_: Design Link — the name it was planned under (docs/adr/0002). Portal — reserved for a possible future signed-in customer experience, not built.
 
 **Proposal Event**:
-One time a Proposal was shared (link copied, or an email started; by whom and for whom), viewed, or changed: its pieces replaced from the Visualizer, or its link turned off or on, and by whom. Each share has a tagged link of its own, so a view says which share it came from. Repeat loads of one link by one browser within half an hour are one view, and signed-in console users' visits aren't recorded.
+One time a Proposal was shared (link copied, or an email started; by whom and for whom), viewed, or changed: its pieces replaced from the Visualizer, or its link turned off or on, and by whom. Each share has a tagged link of its own, so a view says which share it came from. Repeat loads of one link by one browser within half an hour are one view, and signed-in console users' visits aren't recorded. A view is new until someone opens that Proposal's page in the console; the menu's bubble counts the Proposals with new views, the same for every user.
 
 ## Order intake
 

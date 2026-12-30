@@ -8,6 +8,8 @@ import sequelize from '@/db/sequelize.js'
 // `config` is what the client may see and change (utils/proposals.js),
 // `entries` the lightbox's pieces, and `costs` the contours, settings and
 // cost factors as they were at `costsAt`, which its figures are made from.
+// `seenEventId` is the latest of its events when its page was last opened in
+// the console: views after it are new.
 const Proposal = sequelize.define(
   'Proposal',
   {
@@ -22,6 +24,7 @@ const Proposal = sequelize.define(
     costs: { type: DataTypes.JSON, allowNull: false },
     costsAt: { type: DataTypes.DATE, allowNull: false },
     createdById: { type: DataTypes.INTEGER, references: { model: Person, key: 'id' } },
+    seenEventId: { type: DataTypes.INTEGER },
   } )
 
 Proposal.belongsTo( Person, {foreignKey: 'customerId', as: 'Customer', onDelete: 'SET NULL'} )

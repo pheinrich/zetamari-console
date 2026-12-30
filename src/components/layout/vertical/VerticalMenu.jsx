@@ -28,7 +28,7 @@ const RenderExpandIcon = ({ open, transitionDuration }) => (
 const VerticalMenu = ({ scrollMenu }) => {
   // Hooks
   const theme = useTheme()
-  const { receivedEmails, newChannelOrders, openShipments } = useNavCounts()
+  const { receivedEmails, newChannelOrders, openShipments, viewedProposals } = useNavCounts()
   const verticalNavOptions = useVerticalNav()
 
   // Vars
@@ -63,7 +63,11 @@ const VerticalMenu = ({ scrollMenu }) => {
           <MenuItem href='/calculator' icon={<i className='ri-ruler-2-line' />}>
             visualizer
           </MenuItem>
-          <MenuItem href='/proposals' icon={<i className='ri-share-line' />}>
+          <MenuItem
+            href='/proposals'
+            icon={<i className='ri-share-line' />}
+            suffix={viewedProposals > 0 && <Chip size='small' color='error' label={viewedProposals} />}
+          >
             proposals
           </MenuItem>
           <MenuItem href='/pipeline' icon={<i className='ri-layout-grid-line' />}>
