@@ -7,36 +7,7 @@ import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 
-const ROOT3 = Math.sqrt( 3 )
-
-// Shape keys (ShapeType.key - see @/db/models/ShapeType) whose outside
-// contour constrains height/width to a fixed aspect ratio (matches
-// buildFromType()'s geometry in @/libs/mirror - circles/squares are 1:1,
-// vesica piscis is 1:root(3)). Every other basic shape (chapel arch,
-// gothic arch, oval, rectangle) - and any custom svgData shape - has
-// independently adjustable width/height, so this set is also what
-// gates the explanatory caption below, not just the actual locking.
-const CONSTRAINED_SHAPE_KEYS = new Set( ['circle', 'square', 'vesica piscis'] )
-
-function constrainedHeight( width, shapeKey )
-{
-  if( 'circle' === shapeKey || 'square' === shapeKey )
-    return width
-  if( 'vesica piscis' === shapeKey )
-    return ROOT3 * width
-
-  return undefined
-}
-
-function constrainedWidth( height, shapeKey )
-{
-  if( 'circle' === shapeKey || 'square' === shapeKey )
-    return height
-  if( 'vesica piscis' === shapeKey )
-    return height / ROOT3
-
-  return undefined
-}
+import { CONSTRAINED_SHAPE_KEYS, constrainedHeight, constrainedWidth } from '@/utils/constrainedShape'
 
 // border is stored (in substrateInfo) as build() expects it - a fraction
 // where 1 = 100% when isPercent, or a plain inches value otherwise. This
@@ -54,7 +25,8 @@ function toDisplayBorder( border, isPercent )
 // is controlled by the caller (MirrorCalculator) - this component only cares
 // about the resulting shape (for aspect-ratio locking) and whether an
 // inside contour is present (for the percent-vs-inches border switch).
-export default function ParamsPanel( {substrateInfo, setSubstrateInfo, contours} )
+// `readOnly` ({width, height, border}) fixes any of them, as a Proposal does.
+export default function ParamsPanel( {substrateInfo, setSubstrateInfo, contours, readOnly = {}} )
 {
   const outsideContour = contours.find( c => c.id === substrateInfo.outsideId )
   const shapeKey = outsideContour?.svgData ? undefined : outsideContour?.shape?.key
@@ -123,6 +95,9 @@ export default function ParamsPanel( {substrateInfo, setSubstrateInfo, contours}
     setSubstrateInfo( {...substrateInfo, border: isPercent ? entered / 100 : entered} )
   }
 
+  // Enter commits, as leaving the field does
+  const onKeyDown = evt => 'Enter' === evt.key && evt.target.blur()
+
   return (
     <Stack spacing={4}>
       <Stack direction='row' spacing={2} flexWrap='wrap' justifyContent='center'>
@@ -131,8 +106,9 @@ export default function ParamsPanel( {substrateInfo, setSubstrateInfo, contours}
           style={{width: 110}}
           value={width}
           onChange={evt => setWidth( evt.target.value )}
-          onBlur={handleWidthBlur}
-          InputProps={{endAdornment: <InputAdornment position='end'>in</InputAdornment>}}
+          onBlur={readOnly.width ? undefined : handleWidthBlur}
+          onKeyDown={onKeyDown}
+          InputProps={{readOnly: readOnly.width, endAdornment: <InputAdornment position='end'>in</InputAdornment>}}
         />
         <Typography alignSelf='center' variant='h6'>X</Typography>
         <TextField
@@ -140,8 +116,9 @@ export default function ParamsPanel( {substrateInfo, setSubstrateInfo, contours}
           style={{width: 110}}
           value={height}
           onChange={evt => setHeight( evt.target.value )}
-          onBlur={handleHeightBlur}
-          InputProps={{endAdornment: <InputAdornment position='end'>in</InputAdornment>}}
+          onBlur={readOnly.height ? undefined : handleHeightBlur}
+          onKeyDown={onKeyDown}
+          InputProps={{readOnly: readOnly.height, endAdornment: <InputAdornment position='end'>in</InputAdornment>}}
         />
         <Typography alignSelf='center' variant='h6'>/</Typography>
         <TextField
@@ -149,17 +126,18 @@ export default function ParamsPanel( {substrateInfo, setSubstrateInfo, contours}
           style={{width: 110}}
           value={border}
           onChange={evt => setBorder( evt.target.value )}
-          onBlur={handleBorderBlur}
-          InputProps={{endAdornment: <InputAdornment position='end'>{isPercent ? '%' : 'in'}</InputAdornment>}}
+          onBlur={readOnly.border ? undefined : handleBorderBlur}
+          onKeyDown={onKeyDown}
+          InputProps={{readOnly: readOnly.border, endAdornment: <InputAdornment position='end'>{isPercent ? '%' : 'in'}</InputAdornment>}}
         />
       </Stack>
 
-      {CONSTRAINED_SHAPE_KEYS.has( shapeKey ) && (
+      {CONSTRAINED_SHAPE_KEYS.has( shapeKey ) && !(readOnly.width && readOnly.height) && (
         <Typography variant='caption' color='text.secondary'>
           {outsideContour.shape.name} constrains width/height to a fixed aspect ratio.
         </Typography>
       )}
-      {isPercent && (
+      {isPercent && !readOnly.border && (
         <Typography variant='caption' color='text.secondary'>
           This product has an explicit inside contour, so border above scales it instead of offsetting a constant
           distance: 100% is its original size, below 100% narrows the border, above 100% widens it.

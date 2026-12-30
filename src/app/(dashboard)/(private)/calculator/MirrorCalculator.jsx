@@ -1,10 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 
 import NextLink from 'next/link'
+import { useRouter } from 'next/navigation'
 
 import { useDispatch, useSelector } from 'react-redux'
+import { toast } from 'react-toastify'
 
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -31,17 +33,19 @@ import { setVisualizerSnapshot } from '@/redux-store/slices/visualizer'
 import { DEFAULT_SETTINGS } from './mirrorSettings'
 import { resolveSubstrateInfo } from './resolveSubstrateInfo'
 import { encodeEntry, encodeEntryList, encodeFlagSet } from './urlCodec'
-import { TABS, PRICING_COLUMNS } from './configurationCost'
+import { TABS, PRICING_COLUMNS, presetInclude } from './configurationCost'
 import CopyFromMenu from './CopyFromMenu'
 import NewShapeMenu from './NewShapeMenu'
 import EditableLabel from './EditableLabel'
 import ParamsPanel from './ParamsPanel'
 import MirrorView from './MirrorView'
 import MirrorToolbar from './MirrorToolbar'
-import StatsSummary, { presetInclude } from './StatsSummary'
+import StatsSummary from './StatsSummary'
 import LightboxBar from './LightboxBar'
+import CreateProposalDialog from './CreateProposalDialog'
 import ViewSettingsDialog from './ViewSettingsDialog'
 import { useConfirm } from '@/contexts/confirmContext'
+import { updateProposalPieces } from '@/db/actions/proposal'
 
 const TAB_KEYS = TABS.map( t => t.key )
 const PRICING_COLUMN_KEYS = PRICING_COLUMNS.map( c => c.key )
@@ -91,7 +95,10 @@ function reportHref( pathname, params )
 // the incoming link's format wasn't actually capable of specifying one
 // (bare nav *or* a bare ?productId= link) - see page.jsx for exactly which
 // link formats set each flag.
-export default function MirrorCalculator( {initialState, contours, substrateProducts, products, shapeTypes, shopSettings, costFactors, fromExplicitLink, galleryFromExplicitLink} )
+//
+// `proposal` ({id, title}) is the Proposal whose pieces the lightbox was
+// opened with (?proposal=), which it can then be saved back to.
+export default function MirrorCalculator( {initialState, contours, substrateProducts, products, shapeTypes, shopSettings, costFactors, fromExplicitLink, galleryFromExplicitLink, proposal = null} )
 {
   const dispatch = useDispatch()
   const confirm = useConfirm()
@@ -134,6 +141,10 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
   const [gallery, setGallery] = useState( () => startState.gallery.map( (e, i) => ({...e, id: `g-${i}`}) ) )
   const nextGalleryIdRef = useRef( startState.gallery.length )
   const [selectedId, setSelectedId] = useState( null )
+
+  const router = useRouter()
+  const [creatingProposal, setCreatingProposal] = useState( false )
+  const [isSavingProposal, startSavingProposal] = useTransition()
 
   const [viewSettingsOpen, setViewSettingsOpen] = useState( false )
   const [menuAnchor, setMenuAnchor] = useState( null )
@@ -316,6 +327,22 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
 
     setGallery( [] )
     setSelectedId( null )
+  }
+
+  async function saveToProposal()
+  {
+    if( !await confirm( `Replace the pieces of "${proposal.title}" with this lightbox, at today's costs? Anyone who has its link will see the change.`, {confirmText: 'Update'} ) )
+      return
+
+    startSavingProposal( async () => {
+      const result = await updateProposalPieces( proposal.id, gallery ).catch( error => ({error: error.message}) )
+
+      if( result.error )
+        return toast.error( result.error )
+
+      toast.success( 'Proposal updated' )
+      router.push( `/proposals/${proposal.id}` )
+    } )
   }
 
   function reorderGallery( fromId, toId )
@@ -746,7 +773,12 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
         onReorder={reorderGallery}
         onPrint={() => setPrintReportUrl( reportHref( '/calculator/report/lightbox', {gallery: encodeEntryList( gallery )} ) )}
         onClear={clearLightbox}
+        proposal={proposal}
+        onCreateProposal={() => setCreatingProposal( true )}
+        onUpdateProposal={saveToProposal}
+        isSaving={isSavingProposal}
       />
+      {creatingProposal && <CreateProposalDialog gallery={gallery} onClose={() => setCreatingProposal( false )} />}
 
       <ViewSettingsDialog
         open={viewSettingsOpen}

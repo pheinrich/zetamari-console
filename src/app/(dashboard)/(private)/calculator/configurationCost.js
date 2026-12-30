@@ -92,6 +92,117 @@ export const PRICING_COLUMNS = [
   { key: 'retail', label: 'Retail' },
 ]
 
+// The rows below are shared by StatsSummary.jsx and, on the server, by
+// Proposals' figures (libs/proposals.js).
+
+// Pricing's row list - every CostFactor except the 'bom' pass-through
+// (always 0 for a hypothetical shape with no real BOM lines - nothing to
+// toggle) and the two laborOwner/laborAssistant rate-holder rows (they
+// have no quantity/row of their own - see isRateHolderKey). `label`
+// overrides the CostFactor's own DB label for the Labor rows (the section
+// header already says "Labor," so repeating "Design Labor"/"CNC Labor"/etc
+// on every row would be redundant) and the two Breakage rows (their own
+// section header already says "Breakage," so "Wood"/"Glass" alone is
+// enough); Material/Machine rows reuse the factor's real label as-is (it
+// already matches this wording exactly). Sheet Breakage moved into its own
+// section (below Material) per the 2026-08-19 revision - it's a piece
+// count, not a dollar material cost, and keeping it out of Material lets
+// the Weight tab's reused Material-section table (see MATERIAL_ROWS/
+// WeightTable below) show only real, weighable materials.
+export const PRICING_ROWS = [
+  { section: 'Material', key: 'woodenBase' },
+  { section: 'Material', key: 'mirrorGlass' },
+  { section: 'Material', key: 'tesserae' },
+  { section: 'Material', key: 'grout' },
+  { section: 'Breakage', key: 'sheetBreakageWood', label: 'Wood', pieceCount: true },
+  { section: 'Breakage', key: 'sheetBreakageGlass', label: 'Glass', pieceCount: true },
+  { section: 'Machine', key: 'machineWear' },
+  { section: 'Machine', key: 'utilities' },
+  { section: 'Labor', key: 'laborDesign', label: 'Design' },
+  { section: 'Labor', key: 'laborCnc', label: 'CNC' },
+  { section: 'Labor', key: 'laborSanding', label: 'Sanding' },
+  { section: 'Labor', key: 'laborGluing', label: 'Gluing' },
+  { section: 'Labor', key: 'laborGrouting', label: 'Grouting' },
+  { section: 'Labor', key: 'laborGlass', label: 'Glass Cutting' },
+  { section: 'Labor', key: 'laborAssembly', label: 'Assembly' },
+  { section: 'Labor', key: 'laborFinishing', label: 'Finishing' },
+]
+
+export const PRICING_SECTIONS = ['Material', 'Breakage', 'Machine', 'Labor']
+
+// The Weight tab reuses this same Material section (see WeightTable
+// below) rather than duplicating a row list - it's the only section
+// that's ever meaningfully "weighable" (Breakage is a piece count,
+// Machine/Labor have no material weight of their own).
+export const MATERIAL_ROWS = PRICING_ROWS.filter( r => 'Material' === r.section )
+
+// The Include column header's preset dropdown - bulk-sets every row's
+// checkbox at once. 'all'/'none' are special-cased; anything else is
+// looked up in CONFIGURATIONS for that bundle's factor-key membership.
+export const INCLUDE_PRESETS = [
+  { key: 'all', label: 'All' },
+  { key: 'none', label: 'None' },
+  ...CONFIGURATIONS.map( c => ({ key: c.key, label: c.label }) ),
+]
+
+// MirrorCalculator.jsx seeds/resets `include` itself - `include`/
+// `preset` are lifted there, alongside substrateInfo/label/settings,
+// so each lightbox entry can carry its own Pricing/Weight tab state (see
+// MirrorCalculator's loadEntry/handleAddToLightbox).
+export function presetInclude( presetKey )
+{
+  if( 'all' === presetKey )
+    return Object.fromEntries( PRICING_ROWS.map( r => [r.key, true] ) )
+  if( 'none' === presetKey )
+    return Object.fromEntries( PRICING_ROWS.map( r => [r.key, false] ) )
+
+  const config = CONFIGURATIONS.find( c => c.key === presetKey )
+  const factorKeys = new Set( config?.factorKeys ?? [] )
+
+  return Object.fromEntries( PRICING_ROWS.map( r => [r.key, factorKeys.has( r.key )] ) )
+}
+
+// Sums cogs/wholesale/retail (and the labor-only owner/assistant split)
+// across whichever rows are passed in, filtered to only those currently
+// checked "Include" - shared by each section's subtotal and the grand
+// Total row (which is really just "every row's" subtotal).
+export function sumRows( rows, rowsByKey, include )
+{
+  const totals = { cogs: 0, wholesale: 0, retail: 0 }
+  let assistantTotal = 0
+  let ownerTotal = 0
+
+  for( const row of rows )
+  {
+    const data = rowsByKey[row.key]
+
+    if( !data || !include[row.key] )
+      continue
+
+    totals.cogs += data.cogsCost
+    totals.wholesale += data.wholesaleCost
+    totals.retail += data.retailCost
+    assistantTotal += data.assistantCost
+    ownerTotal += data.ownerCost
+  }
+
+  return { totals, assistantTotal, ownerTotal }
+}
+
+// Weight tab's counterpart to sumRows above - just a single $-less sum
+// (each Material row's own weight, from computeVisualizerStats's `weight`
+// map) across whichever rows are currently checked "Include".
+export function sumWeightRows( rows, weight, include )
+{
+  let total = 0
+
+  for( const row of rows )
+    if( include[row.key] )
+      total += weight[row.key] ?? 0
+
+  return total
+}
+
 // Builds the synthetic, DB-free "product" computeDefaultQuantities()/
 // buildGeometry() (libs/costFactors.js) expect - just enough shape data to
 // derive geometry from, no real Product/BillOfMaterial row involved.
