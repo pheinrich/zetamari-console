@@ -28,12 +28,12 @@ import Typography from '@mui/material/Typography'
 
 import { build } from '@/libs/mirror'
 
+import { persistor } from '@/redux-store'
 import { setVisualizerSnapshot } from '@/redux-store/slices/visualizer'
 
 import { DEFAULT_SETTINGS } from './mirrorSettings'
 import { resolveSubstrateInfo } from './resolveSubstrateInfo'
-import { encodeEntry, encodeEntryList, encodeFlagSet, encodeHiddenTabs } from './urlCodec'
-import { TABS, PRICING_COLUMNS, presetInclude } from './configurationCost'
+import { TABS, presetInclude } from './configurationCost'
 import CopyFromMenu from './CopyFromMenu'
 import NewShapeMenu from './NewShapeMenu'
 import EditableLabel from './EditableLabel'
@@ -42,14 +42,10 @@ import MirrorView from './MirrorView'
 import MirrorToolbar from './MirrorToolbar'
 import StatsSummary from './StatsSummary'
 import LightboxBar from './LightboxBar'
-import { restoreNotes } from './restoreNotes'
 import CreateProposalDialog from './CreateProposalDialog'
 import ViewSettingsDialog from './ViewSettingsDialog'
 import { useConfirm } from '@/contexts/confirmContext'
 import { updateProposalPieces } from '@/db/actions/proposal'
-
-const TAB_KEYS = TABS.map( t => t.key )
-const PRICING_COLUMN_KEYS = PRICING_COLUMNS.map( c => c.key )
 
 const MAIN_PREVIEW_SIZE = 460
 
@@ -58,65 +54,42 @@ function settingsEqual( a, b )
   return a.showBack === b.showBack && a.showDims === b.showDims && a.showGlass === b.showGlass && a.zoom === b.zoom
 }
 
-// Builds a query string via URLSearchParams (correct percent-encoding
-// for the ':'/','-delimited entry format) for the print-report pages.
-function reportHref( pathname, params )
-{
-  return `${pathname}?${new URLSearchParams( params ).toString()}`
-}
-
 // The calculator: one working panel (editable label, live preview,
 // dimensions, stats) plus a lightbox of saved snapshots along the bottom
 // of the screen (LightboxBar). Replaces the earlier side-by-side
 // multi-panel board - comparison now happens by clicking between saved
 // thumbnails rather than viewing many panels at once.
 //
-// `initialState` comes from urlCodec's decodeInitialState(): {current,
-// gallery, pinned}, already fully resolved (contour ids + label, not a
-// productId) from whichever of the current/legacy query params was
-// present - this component no longer resolves anything against a
-// product at mount time; "Copy From..." (below) is the only place a
-// product's stored values get pulled in, and only as a one-shot copy.
+// Everything here is kept in this browser tab (visualizer.js), so that it's
+// still there after a reload or a visit to another page. Only a Proposal
+// keeps a lightbox for good. What it starts with:
 //
-// `fromExplicitLink` (see page.jsx) is true whenever the URL actually
-// named a shape - a bookmark, a shared link, or a product's "Open in
-// Visualizer" button - in which case the working panel (`current`) always
-// comes from the URL rather than whatever was last open in this tab, read
-// from Redux (visualizer.js, sessionStorage-backed).
-//
-// `galleryFromExplicitLink` is the same idea applied to the lightbox
-// gallery specifically, but it's *not* simply equal to `fromExplicitLink`:
-// the legacy ?productId= link (the "Open in Visualizer" button) is
-// explicit about `current` but structurally can't carry a gallery at all,
-// so treating it as an explicit "empty gallery" would wipe out this tab's
-// saved prototypes every time someone opens a product that way. So
-// `current` and `gallery`/`pinned` are resolved independently: `current`
-// falls back to Redux only when there's no explicit link whatsoever (a
-// bare nav click), while `gallery`/`pinned` fall back to Redux whenever
-// the incoming link's format wasn't actually capable of specifying one
-// (bare nav *or* a bare ?productId= link) - see page.jsx for exactly which
-// link formats set each flag.
-//
-// `proposal` ({id, title, entries}) is the Proposal whose pieces the lightbox
-// was opened with (?proposal=), which it can then be saved back to.
-// `selectFirst` when it's just been opened, as its first piece is showing.
-export default function MirrorCalculator( {initialState, contours, substrateProducts, products, shapeTypes, shopSettings, costFactors, fromExplicitLink, galleryFromExplicitLink, proposal = null, selectFirst = false} )
+// - `proposal` ({id, title, entries}): that Proposal's pieces, which the
+//   lightbox can then be saved back to. With `resume` (a reload, see the
+//   sync effect below), the tab's own copy of them, with any edits.
+// - `product` (its "Open in Visualizer" button): that product's shape, and
+//   the tab's lightbox.
+// - otherwise whatever the tab has, or a blank shape.
+export default function MirrorCalculator( {proposal = null, resume = false, product = null, contours, substrateProducts, products, shapeTypes, shopSettings, costFactors} )
 {
   const dispatch = useDispatch()
   const confirm = useConfirm()
   const storedSnapshot = useSelector( state => state.visualizerReducer.snapshot )
 
-  const [startPieces] = useState( () => restoreNotes( {
-    current: (fromExplicitLink || !storedSnapshot) ? initialState.current : storedSnapshot.current,
-    gallery: (galleryFromExplicitLink || !storedSnapshot) ? initialState.gallery : storedSnapshot.gallery,
-  }, storedSnapshot, proposal?.entries ) )
+  const [startState] = useState( () => {
+    if( proposal && !(resume && storedSnapshot?.proposalId === proposal.id) )
+      return {...storedSnapshot, current: proposal.entries[0], gallery: proposal.entries, selectedIndex: 0, pinned: false}
 
-  const startState = {
-    ...startPieces,
-    pinned: (galleryFromExplicitLink || !storedSnapshot) ? initialState.pinned : storedSnapshot.pinned,
-    tabVisible: (galleryFromExplicitLink || !storedSnapshot) ? initialState.tabVisible : storedSnapshot.tabVisible,
-    pricingColumnVisible: (galleryFromExplicitLink || !storedSnapshot) ? initialState.pricingColumnVisible : storedSnapshot.pricingColumnVisible,
-  }
+    if( product || !storedSnapshot )
+      return {
+        gallery: [],
+        ...storedSnapshot,
+        current: {...resolveSubstrateInfo( {}, product, contours ), label: product ? product.name || 'Blank Shape' : ''},
+        selectedIndex: null,
+      }
+
+    return storedSnapshot
+  } )
 
   const [substrateInfo, setSubstrateInfoState] = useState( () => ({
     outsideId: startState.current.outsideId,
@@ -152,7 +125,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
 
   const [gallery, setGallery] = useState( () => startState.gallery.map( (e, i) => ({...e, id: `g-${i}`}) ) )
   const nextGalleryIdRef = useRef( startState.gallery.length )
-  const [selectedId, setSelectedId] = useState( selectFirst ? 'g-0' : null )
+  const [selectedId, setSelectedId] = useState( startState.gallery[startState.selectedIndex] ? `g-${startState.selectedIndex}` : null )
 
   const router = useRouter()
   const [creatingProposal, setCreatingProposal] = useState( false )
@@ -169,7 +142,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
   // Include/overrides above these are global to the whole Visualizer tab,
   // not per-shape, so (per the 2026-08-19 revision) they persist alongside
   // `pinned` rather than inside every lightbox entry - see the sync effect
-  // below and urlCodec's encodeFlagSet/decodeFlagSet.
+  // below.
   const [tabVisible, setTabVisible] = useState( () => ({...Object.fromEntries( TABS.map( t => [t.key, true] ) ), ...startState.tabVisible}) )
 
   const [pricingColumnVisible, setPricingColumnVisible] = useState(
@@ -571,22 +544,14 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
     }
   }, [substrateInfo, outsideContour, insideContour, rabbetContour] )
 
-  // Keeps the working panel + gallery + pinned flag in sync with the URL
-  // (for bookmarking/sharing) and with Redux (for the "clicked away via
-  // the nav, and back" fallback - see the component doc comment above
-  // and visualizer.js). Uses the raw History API rather than
-  // router.replace() deliberately - the latter would re-run this page's
-  // Server Component and, since it's keyed on the search params (see
-  // page.jsx), remount this whole component on every edit.
+  // Keeps the tab's copy of all this up to date (visualizer.js), waiting for
+  // a pause in changes: dragging the zoom slider makes one at every tick.
   //
-  // Debounced: MirrorToolbar's zoom Slider uses onChange (fires on every
-  // tick of a drag, not just on release), and when a lightbox entry is
-  // selected each tick also patches `gallery` via handleSettingsChange.
-  // Calling replaceState() synchronously on every tick blew past the
-  // browser's ~100-calls-per-10-seconds throttle ("Attempt to use
-  // history.replaceState() more than 100 times per 10 seconds"). Waiting
-  // for a short pause in changes keeps both the URL and the Redux
-  // snapshot synced without firing on every drag tick.
+  // The address only says what's open, never what's in it. `resume` is added
+  // once the tab has its copy, so that a reload brings back unsaved edits
+  // while following a link to the Proposal opens it as saved. A product's id
+  // goes, or a reload would open its shape again over any edits. This uses
+  // the History API as router.replace() would load the page again.
   //
   // pendingSyncRef holds the latest not-yet-fired sync so the true-unmount
   // effect below can flush it immediately - otherwise navigating away
@@ -599,34 +564,14 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
   useEffect( () => {
     function sync()
     {
-      const url = new URL( window.location.href )
       const current = {...substrateInfo, label, settings, preset, include, pricingOverrides, weightOverrides, notes}
-
-      url.searchParams.delete( 'productId' )
-      url.searchParams.delete( 'panels' )
-      url.searchParams.set( 'current', encodeEntry( current ) )
-
-      const galleryEncoded = encodeEntryList( gallery )
-
-      if( galleryEncoded )
-        url.searchParams.set( 'gallery', galleryEncoded )
-      else
-        url.searchParams.delete( 'gallery' )
-
-      if( pinned )
-        url.searchParams.set( 'pinned', '1' )
-      else
-        url.searchParams.delete( 'pinned' )
-
-      url.searchParams.delete( 'tabVisible' )
-      url.searchParams.set( 'tabsHidden', encodeHiddenTabs( tabVisible ) )
-      url.searchParams.set( 'pricingColumns', encodeFlagSet( pricingColumnVisible, PRICING_COLUMN_KEYS ) )
-
-      window.history.replaceState( null, '', url.toString() )
+      const selectedIndex = gallery.findIndex( e => e.id === selectedId )
 
       dispatch( setVisualizerSnapshot( {
         current,
         gallery: gallery.map( ({id, ...rest}) => rest ),
+        selectedIndex: -1 === selectedIndex ? null : selectedIndex,
+        proposalId: proposal?.id ?? null,
         pinned,
         tabVisible,
         pricingColumnVisible,
@@ -638,13 +583,26 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
     const timeoutId = setTimeout( () => {
       sync()
       pendingSyncRef.current = null
+
+      const query = proposal ? `?proposal=${proposal.id}&resume=1` : ''
+
+      if( window.location.search !== query )
+        window.history.replaceState( null, '', window.location.pathname + query )
     }, 300 )
 
     return () => clearTimeout( timeoutId )
   }, [
     substrateInfo, label, settings, preset, include, pricingOverrides, weightOverrides, notes,
-    gallery, pinned, tabVisible, pricingColumnVisible, dispatch,
+    gallery, selectedId, pinned, tabVisible, pricingColumnVisible, proposal, dispatch,
   ] )
+
+  // The reports read the tab's copy, so it has to be up to date first
+  async function openReport( path )
+  {
+    pendingSyncRef.current?.()
+    await persistor.flush()
+    setPrintReportUrl( path )
+  }
 
   // True-unmount-only flush (empty deps, so this cleanup never runs on a
   // mere dependency change - only when the component actually goes away,
@@ -693,7 +651,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
             <Menu anchorEl={menuAnchor} open={Boolean( menuAnchor )} onClose={() => setMenuAnchor( null )}>
               <MenuItem
                 onClick={() => {
-                  setPrintReportUrl( reportHref( '/calculator/report', {current: encodeEntry( {...substrateInfo, label, settings} )} ) )
+                  openReport( '/calculator/report' )
                   setMenuAnchor( null )
                 }}
                 disabled={!mirror}
@@ -806,7 +764,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
         onSelect={loadEntry}
         onRemove={removeFromLightbox}
         onReorder={reorderGallery}
-        onPrint={() => setPrintReportUrl( reportHref( '/calculator/report/lightbox', {gallery: encodeEntryList( gallery )} ) )}
+        onPrint={() => openReport( '/calculator/report/lightbox' )}
         onClear={clearLightbox}
         proposal={proposal}
         onCreateProposal={() => setCreatingProposal( true )}

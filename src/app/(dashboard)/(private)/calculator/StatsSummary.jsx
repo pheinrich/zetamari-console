@@ -161,7 +161,7 @@ function ProductionTable( {computed} )
 // but nothing here is ever persisted server-side; it's a scratch pad for
 // exploring "what if this were N instead," not the real per-product
 // ProductCostOverride system (though see MirrorCalculator.jsx for how it
-// now travels with the Visualizer's own lightbox/URL/session state). Per
+// now travels with the Visualizer's own lightbox/session state). Per
 // the 2026-08-19 revision this is shared by all four of a Pricing row's
 // cells (Quantity/COGS/Wholesale/Retail, not just Quantity) - whichever
 // one is actually edited becomes that row's single override source (see
