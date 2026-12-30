@@ -18,6 +18,7 @@ import PhasesPanel from './PhasesPanel'
 import PlanPanel from './PlanPanel'
 import ProductsPanel from './ProductsPanel'
 import ShipByFilter, { ANY_SHIP_BY, matchesShipBy, shipByLabel } from './ShipByFilter'
+import { STUDENTS } from './trackingSheet'
 
 const TABS = [
   {value: 'orders', label: 'Orders', icon: 'ri-shopping-cart-2-line'},
@@ -27,9 +28,9 @@ const TABS = [
 ]
 
 // `productLabel` is how the Products and Plan tabs name them: 'name',
-// 'sku' or 'both'. `plan` is the Plan tab's phase, and whether its cells
-// show due dates.
-const DEFAULT_PLAN = {sheet: 'Gluing', dates: false}
+// 'sku' or 'both'. `plan` is the Plan tab's phase, whether its cells show
+// due dates, and whether it has class substrates ('none', 'only' or 'all').
+const DEFAULT_PLAN = {sheet: 'Gluing', dates: false, students: 'all'}
 const DEFAULT_VIEW = {tab: 'orders', search: '', shipBy: ANY_SHIP_BY, productLabel: 'both', plan: DEFAULT_PLAN}
 
 // The search as lower-case words; a customer's line of an Order matches
@@ -102,10 +103,12 @@ export default function Pipeline( {orders, products, pieces} )
   const plan = {...DEFAULT_PLAN, ...view.plan}
   const onLabel = productLabel => updateView( {productLabel} )
 
-  // What the printout says it shows: the tab, plus any search or Ship By filter
+  // What the printout says it shows: the tab, plus any search, Ship By or
+  // student filter
   const printFilters = [
     typed.length ? `matching "${view.search.trim()}"` : null,
     !matchesShipBy( null, shipBy ) ? shipByLabel( shipBy ) : null,
+    tab === 'plan' && plan.students !== 'all' ? STUDENTS[plan.students] : null,
   ].filter( Boolean ).join( ', ' )
 
   return (
