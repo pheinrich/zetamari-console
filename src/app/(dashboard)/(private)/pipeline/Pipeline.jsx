@@ -18,7 +18,7 @@ import PhasesPanel from './PhasesPanel'
 import PlanPanel from './PlanPanel'
 import ProductsPanel from './ProductsPanel'
 import ShipByFilter, { ANY_SHIP_BY, matchesShipBy, shipByLabel } from './ShipByFilter'
-import { STUDENTS, studentsOn } from './trackingSheet'
+import { STUDENTS } from './trackingSheet'
 
 const TABS = [
   {value: 'orders', label: 'Orders', icon: 'ri-shopping-cart-2-line'},
@@ -108,7 +108,7 @@ export default function Pipeline( {orders, products, pieces} )
   const printFilters = [
     typed.length ? `matching "${view.search.trim()}"` : null,
     !matchesShipBy( null, shipBy ) ? shipByLabel( shipBy ) : null,
-    tab === 'plan' && plan.sheet === 'CNC' && studentsOn( plan ) !== 'all' ? STUDENTS[studentsOn( plan )] : null,
+    tab === 'plan' && plan.students !== 'all' ? STUDENTS[plan.students] : null,
   ].filter( Boolean ).join( ', ' )
 
   return (

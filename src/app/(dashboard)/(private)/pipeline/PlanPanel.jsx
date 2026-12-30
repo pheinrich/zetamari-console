@@ -5,7 +5,6 @@ import { useMemo } from 'react'
 import Card from '@mui/material/Card'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
-import Tooltip from '@mui/material/Tooltip'
 
 import classnames from 'classnames'
 
@@ -13,7 +12,7 @@ import { SortHeader, useSort } from '@/components/sortable'
 import tableStyles from '@core/styles/table.module.css'
 import styles from './PlanPanel.module.css'
 import { PRODUCT_SORTS, ProductHeader, ProductLabel } from './productLabel'
-import { customerIdOf, forStudents, monthDay, SHEETS, sheetCustomers, STUDENTS, studentsOn, trackingRows } from './trackingSheet'
+import { customerIdOf, forStudents, monthDay, SHEETS, sheetCustomers, STUDENTS, trackingRows } from './trackingSheet'
 
 const SORTS = {...PRODUCT_SORTS, size: r => r.size, due: r => r.due, total: r => r.pieces.length}
 
@@ -28,7 +27,7 @@ const SORTS = {...PRODUCT_SORTS, size: r => r.size, due: r => r.due, total: r =>
 // `students` is whether class substrates are on it (see STUDENTS).
 export default function PlanPanel( {pieces, plan, onPlan, label, onLabel} )
 {
-  const rows = useMemo( () => trackingRows( forStudents( pieces, {sheet: plan.sheet, students: plan.students} ), plan.sheet ), [pieces, plan.sheet, plan.students] )
+  const rows = useMemo( () => trackingRows( forStudents( pieces, plan.students ), plan.sheet ), [pieces, plan.sheet, plan.students] )
   const customers = useMemo( () => sheetCustomers( rows ), [rows] )
   const {sorted, sort, onSort} = useSort( rows, SORTS, {id: 'due', desc: false} )
   const cnc = 'CNC' === plan.sheet
@@ -42,13 +41,9 @@ export default function PlanPanel( {pieces, plan, onPlan, label, onLabel} )
         <ToggleButton size='small' color='primary' value='dates' selected={plan.dates} onChange={() => onPlan( {dates: !plan.dates} )}>
           Due dates
         </ToggleButton>
-        <Tooltip title={cnc ? '' : 'Class substrates are never on the Gluing sheet'}>
-          <span>
-            <ToggleButtonGroup exclusive size='small' color='primary' disabled={!cnc} value={studentsOn( plan )} onChange={(e, students) => students && onPlan( {students} )} aria-label='Class substrates'>
-              {Object.entries( STUDENTS ).map( ([value, text]) => <ToggleButton key={value} value={value}>{text}</ToggleButton> )}
-            </ToggleButtonGroup>
-          </span>
-        </Tooltip>
+        <ToggleButtonGroup exclusive size='small' color='primary' value={plan.students} onChange={(e, students) => students && onPlan( {students} )} aria-label='Class substrates'>
+          {Object.entries( STUDENTS ).map( ([value, text]) => <ToggleButton key={value} value={value}>{text}</ToggleButton> )}
+        </ToggleButtonGroup>
       </div>
       <Card>
         <div className='overflow-x-auto'>

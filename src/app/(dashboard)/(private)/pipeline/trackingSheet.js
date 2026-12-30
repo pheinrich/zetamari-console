@@ -5,12 +5,12 @@ import { customerDisplayName } from '@/utils/customerName'
 // to go through one phase, gathered into rows of what's made alike.
 
 // A bare frame, sold without any mosaic: only its ball chain is glued, which
-// the Gluing sheet leaves out. Only its SKU says so: these have
-// no product type, and so the finished goods' phases.
-const isBareFrame = product => /^MS/.test( product?.sku ?? '' )
+// the Gluing sheet leaves out, except for a class seat's. Only its SKU says
+// so, as these have no product type.
+const isSoldBare = piece => /^MS/.test( piece.Product?.sku ?? '' ) && !piece.forClass
 
 // A grout kit has the kits' phases, but nothing to cut
-const isGroutKit = product => /^MKG/.test( product?.sku ?? '' )
+const isGroutKit = piece => /^MKG/.test( piece.Product?.sku ?? '' )
 
 // The frame a product is built on, read from its SKU as finished goods
 // don't list theirs in their materials: 'ZMOv2228-TealDp', the kit
@@ -30,22 +30,15 @@ export const SHEETS = {
   },
   Gluing: {
     rowOf: piece => ({id: piece.productId, name: piece.Product?.name, sku: piece.Product?.sku}),
-    skips: isBareFrame,
+    skips: isSoldBare,
   },
 }
 
 // Whether a sheet has the substrates students make their pieces on in
-// classes. The Gluing sheet never does, as they're bare frames.
+// classes
 export const STUDENTS = {none: 'No Students', only: 'Students Only', all: 'All'}
 
-export const studentsOn = ({sheet, students}) => 'Gluing' === sheet ? 'none' : STUDENTS[students] ? students : 'all'
-
-export function forStudents( pieces, plan )
-{
-  const students = studentsOn( plan )
-
-  return 'all' === students ? pieces : pieces.filter( p => p.forClass === ('only' === students) )
-}
+export const forStudents = (pieces, students) => 'all' === students ? pieces : pieces.filter( p => p.forClass === ('only' === students) )
 
 // The rows of a phase's sheet: each with `pieces`, those not yet through
 // the phase (in it, or not there yet), soonest due first and an Order's
@@ -59,7 +52,7 @@ export function trackingRows( pieces, phase )
   {
     const sequence = getPhaseSequence( p.Product )
 
-    if( skips( p.Product ) || !sequence.includes( phase ) || sequence.indexOf( p.phase ) > sequence.indexOf( phase ) )
+    if( skips( p ) || !sequence.includes( phase ) || sequence.indexOf( p.phase ) > sequence.indexOf( phase ) )
       continue
 
     const row = rowOf( p )
