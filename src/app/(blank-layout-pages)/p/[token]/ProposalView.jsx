@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
+import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 
 import MirrorToolbar from '@/app/(dashboard)/(private)/calculator/MirrorToolbar'
@@ -177,19 +178,20 @@ export default function ProposalView( {token, shareRef, proposal} )
         }}
       >
         {pieces.map( p => (
-          <button
-            key={p.id}
-            type='button'
-            aria-current={p.id === selectedId}
-            onClick={() => select( p.id )}
-            className='shrink-0 flex flex-col gap-1 p-0 border-0 bg-transparent cursor-pointer text-start'
-            style={{font: 'inherit', color: 'inherit', inlineSize: THUMBNAIL_SIZE}}
-          >
-            <span style={{display: 'block', borderRadius: 4, outline: p.id === selectedId ? '2px solid var(--mui-palette-primary-main)' : 'none', outlineOffset: 2}}>
-              <MirrorView mirror={p.mirror} settings={{...p.settings, showDims: 0}} imageRef={NO_IMAGE_REF} size={THUMBNAIL_SIZE} />
-            </span>
-            <Typography variant='caption' className='truncate is-full'>{p.label}</Typography>
-          </button>
+          <Tooltip key={p.id} title={p.label}>
+            <button
+              type='button'
+              aria-current={p.id === selectedId}
+              onClick={() => select( p.id )}
+              className='shrink-0 flex flex-col gap-1 p-0 border-0 bg-transparent cursor-pointer text-start'
+              style={{font: 'inherit', color: 'inherit', inlineSize: THUMBNAIL_SIZE}}
+            >
+              <span style={{display: 'block', borderRadius: 4, outline: p.id === selectedId ? '2px solid var(--mui-palette-primary-main)' : 'none', outlineOffset: 2}}>
+                <MirrorView mirror={p.mirror} settings={{...p.settings, showDims: 0}} imageRef={NO_IMAGE_REF} size={THUMBNAIL_SIZE} />
+              </span>
+              <Typography variant='caption' className='truncate is-full'>{p.label}</Typography>
+            </button>
+          </Tooltip>
         ) )}
       </nav>
     </div>
