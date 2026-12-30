@@ -1,7 +1,7 @@
 import Typography from '@mui/material/Typography'
 
-import Logo from '@components/layout/shared/Logo'
 import { proposalByToken, publicProposal } from '@/libs/proposals'
+import ClientLogo from './ClientLogo'
 import ProposalView from './ProposalView'
 
 // A Proposal, as its client sees it. Open to anyone with its link: only
@@ -28,7 +28,7 @@ export default async function ProposalClientPage( {params, searchParams} )
   if( !proposal )
     return (
       <main className='flex flex-col items-center justify-center gap-6 min-bs-[100dvh] p-6 text-center'>
-        <Logo />
+        <ClientLogo />
         <Typography variant='h5'>This proposal is no longer available</Typography>
         <Typography>Please ask Zetamari for a new link.</Typography>
       </main>

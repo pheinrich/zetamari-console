@@ -16,37 +16,53 @@ import When from '../When'
 
 const PAGE = 10
 
-// Each time it was shared or viewed, newest first
+const KINDS = {
+  share: {label: 'Shared', color: 'primary'},
+  view: {label: 'Viewed', color: 'success'},
+  pieces: {label: 'Changed', color: 'info', text: 'Pieces edited'},
+  linkOff: {label: 'Changed', color: 'info', text: 'Link turned off'},
+  linkOn: {label: 'Changed', color: 'info', text: 'Link turned on'},
+}
+
+const FILTERS = {
+  all: () => true,
+  share: e => e.type === 'share',
+  view: e => e.type === 'view',
+  change: e => KINDS[e.type].label === 'Changed',
+}
+
+// Each time it was shared, viewed or changed, newest first
 export default function ProposalActivity( {events} )
 {
-  const [type, setType] = useState( 'all' )
+  const [filter, setFilter] = useState( 'all' )
   const [page, setPage] = useState( 0 )
 
   // Browsers numbered in the order they first came
   const visitors = useMemo( () => [...new Set( events.filter( e => e.visitor ).map( e => e.visitor ).reverse() )], [events] )
-  const shown = events.filter( e => 'all' === type || e.type === type )
-  const views = events.filter( e => e.type === 'view' ).length
+  const shown = events.filter( FILTERS[filter] )
+  const shares = events.filter( FILTERS.share ).length
+  const views = events.filter( FILTERS.view ).length
 
-  const text = e => e.type === 'share'
-    ? [`${e.method === 'email' ? 'Emailed' : 'Link copied'}${e.recipient ? ` for ${e.recipient}` : ''}`, e.person && `by ${e.person}`].filter( Boolean ).join( ' ' )
+  const text = e => e.type !== 'view'
+    ? [KINDS[e.type].text ?? `${e.method === 'email' ? 'Emailed' : 'Link copied'}${e.recipient ? ` for ${e.recipient}` : ''}`, e.person && `by ${e.person}`].filter( Boolean ).join( ' ' )
     : [e.visitor && `Visitor ${visitors.indexOf( e.visitor ) + 1}`, e.device, e.recipient && `from the link for ${e.recipient}`].filter( Boolean ).join( ', ' ) || 'Unknown browser'
 
   return (
     <Card>
       <CardHeader
         title='Activity'
-        subheader={`Shared ${events.length - views} · Viewed ${views}${visitors.length ? `, in ${visitors.length} browser${visitors.length === 1 ? '' : 's'}` : ''}. Visits by signed-in console users aren't counted.`}
+        subheader={`Shared ${shares} · Viewed ${views}${visitors.length ? `, in ${visitors.length} browser${visitors.length === 1 ? '' : 's'}` : ''}. Visits by signed-in console users aren't counted.`}
         action={events.length > 0 && (
           <ToggleButtonGroup
             exclusive
             size='small'
             color='primary'
-            value={type}
+            value={filter}
             onChange={(e, value) => {
               if( !value )
                 return
 
-              setType( value )
+              setFilter( value )
               setPage( 0 )
             }}
             aria-label='Activity shown'
@@ -54,6 +70,7 @@ export default function ProposalActivity( {events} )
             <ToggleButton value='all'>All</ToggleButton>
             <ToggleButton value='share'>Shares</ToggleButton>
             <ToggleButton value='view'>Views</ToggleButton>
+            <ToggleButton value='change'>Changes</ToggleButton>
           </ToggleButtonGroup>
         )}
       />
@@ -67,7 +84,7 @@ export default function ProposalActivity( {events} )
                 {shown.slice( page * PAGE, (page + 1) * PAGE ).map( e => (
                   <tr key={e.id}>
                     <td><When at={e.at} /></td>
-                    <td><Chip size='small' variant='tonal' color={e.type === 'share' ? 'primary' : 'success'} label={e.type === 'share' ? 'Shared' : 'Viewed'} /></td>
+                    <td><Chip size='small' variant='tonal' color={KINDS[e.type].color} label={KINDS[e.type].label} /></td>
                     <td className='is-full whitespace-normal'>{text( e )}</td>
                   </tr>
                 ) )}

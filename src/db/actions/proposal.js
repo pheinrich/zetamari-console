@@ -6,6 +6,7 @@ import { Sequelize } from 'sequelize'
 
 import Person from '@/db/models/Person'
 import Proposal, { ProposalEvent } from '@/db/models/Proposal'
+import sequelize from '@/db/sequelize'
 import { auth } from '@/libs/auth'
 import { checkInclude, checkPieces, currentCosts, isRef, newToken, proposalEntries, publicProposal } from '@/libs/proposals'
 import { customerDisplayName, customerFullName, personDisplayName } from '@/utils/customerName'
@@ -174,13 +175,24 @@ export async function updateProposal( id, data )
   } )
 }
 
+// Saves a change to a Proposal along with the event that records it
+const updateWithEvent = (proposal, changes, type, session) => sequelize.transaction( async transaction => {
+  await proposal.update( changes, {transaction} )
+  await ProposalEvent.create( {proposalId: proposal.id, type, personId: Number( session.user.id )}, {transaction} )
+} )
+
 // Turns its link off, or on again
 export async function setProposalLink( id, linkEnabled )
 {
-  await requireSession()
+  const session = await requireSession()
 
   return attempt( async () => {
-    await (await find( id )).update( {linkEnabled: Boolean( linkEnabled )} )
+    const proposal = await find( id )
+    const on = Boolean( linkEnabled )
+
+    // Already so, from another tab: nothing to record
+    if( proposal.linkEnabled !== on )
+      await updateWithEvent( proposal, {linkEnabled: on}, on ? 'linkOn' : 'linkOff', session )
   } )
 }
 
@@ -188,7 +200,7 @@ export async function setProposalLink( id, linkEnabled )
 // `gallery`, only brings its figures up to current costs.
 export async function updateProposalPieces( id, gallery = null )
 {
-  await requireSession()
+  const session = await requireSession()
 
   return attempt( async () => {
     const proposal = await find( id )
@@ -196,7 +208,13 @@ export async function updateProposalPieces( id, gallery = null )
     const costs = await currentCosts( entries )
 
     checkPieces( entries, costs )
-    await proposal.update( {entries, costs, costsAt: new Date()} )
+
+    const changes = {entries, costs, costsAt: new Date()}
+
+    if( gallery )
+      await updateWithEvent( proposal, changes, 'pieces', session )
+    else
+      await proposal.update( changes )
   } )
 }
 
