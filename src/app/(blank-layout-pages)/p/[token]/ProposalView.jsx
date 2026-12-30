@@ -4,6 +4,10 @@ import { useEffect, useRef, useState } from 'react'
 
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
+import MenuItem from '@mui/material/MenuItem'
+import TextField from '@mui/material/TextField'
+import ToggleButton from '@mui/material/ToggleButton'
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 
@@ -12,7 +16,8 @@ import MirrorView from '@/app/(dashboard)/(private)/calculator/MirrorView'
 import ParamsPanel from '@/app/(dashboard)/(private)/calculator/ParamsPanel'
 import RichText from '@components/RichText'
 import FooterContent from '@components/layout/vertical/FooterContent'
-import { recordProposalView, resizeProposalPiece } from '@/db/actions/proposalClient'
+import { changeProposalPiece, recordProposalView } from '@/db/actions/proposalClient'
+import { PRICE_LEVELS } from '@/utils/proposals'
 import ClientLogo from './ClientLogo'
 
 const PREVIEW_SIZE = 460
@@ -39,12 +44,13 @@ function visitorId()
 
 // What a client sees: the chosen piece above, with whatever its config
 // allows, and the lightbox below. Nothing they change here is saved. A
-// new size is worked out on the server (libs/proposals.js).
+// new size or configuration is worked out on the server (libs/proposals.js).
 export default function ProposalView( {token, shareRef, proposal} )
 {
-  const {dimensions, controls, title, message} = proposal
+  const {dimensions, controls, configurations, choosePrice, title, message} = proposal
   const [pieces, setPieces] = useState( proposal.pieces )   // as this client has them
   const [selectedId, setSelectedId] = useState( pieces[0]?.id )
+  const [priceLevel, setPriceLevel] = useState( 'wholesale' )   // of every piece, when they can choose
   const [error, setError] = useState( null )
   const [attempt, setAttempt] = useState( 0 )   // remounts the size inputs, after a refused size
   const [isWorking, setWorking] = useState( false )
@@ -54,7 +60,8 @@ export default function ProposalView( {token, shareRef, proposal} )
   const piece = pieces.find( p => p.id === selectedId )
   const original = proposal.pieces.find( p => p.id === selectedId )
   const canResize = Object.values( dimensions ).some( Boolean )
-  const resized = piece && ['width', 'height', 'border'].some( k => piece[k] !== original[k] )
+  const canChange = canResize || configurations.length > 0
+  const changed = piece && (['width', 'height', 'border'].some( k => piece[k] !== original[k] ) || piece.configuration?.key !== original.configuration?.key)
 
   useEffect( () => {
     if( viewed.current )
@@ -72,15 +79,20 @@ export default function ProposalView( {token, shareRef, proposal} )
     setError( null )
   }
 
-  async function resize( {width, height, border} )
+  function resize( {width, height, border} )
   {
-    if( width === piece.width && height === piece.height && border === piece.border )
-      return
+    if( width !== piece.width || height !== piece.height || border !== piece.border )
+      tryChange( {width, height, border} )
+  }
+
+  async function tryChange( partial )
+  {
+    const {width, height, border, configuration} = piece
 
     setWorking( true )
     setError( null )
 
-    const result = await resizeProposalPiece( token, piece.id, {width, height, border} ).catch( () => ({error: 'That didn\'t work. Please try again.'}) )
+    const result = await changeProposalPiece( token, piece.id, {width, height, border, configuration: configuration?.key, ...partial} ).catch( () => ({error: 'That didn\'t work. Please try again.'}) )
 
     setWorking( false )
 
@@ -138,18 +150,36 @@ export default function ProposalView( {token, shareRef, proposal} )
                 readOnly={{width: isWorking || !dimensions.width, height: isWorking || !dimensions.height, border: isWorking || !dimensions.border}}
               />
               {error && <Alert severity='warning'>{error}</Alert>}
-              {canResize && (
+              {canChange && (
                 <div className='flex flex-wrap items-center justify-center gap-x-4'>
-                  <Typography variant='body2'>Try other sizes. Your changes are only shown to you.</Typography>
-                  {resized && <Button size='small' disabled={isWorking} onClick={reset}>Original size</Button>}
+                  <Typography variant='body2'>Try other {[canResize && 'sizes', configurations.length > 0 && 'configurations'].filter( Boolean ).join( ' and ' )}. Your changes are only shown to you.</Typography>
+                  {changed && <Button size='small' disabled={isWorking} onClick={reset}>Undo changes</Button>}
                 </div>
               )}
+              {piece.configuration && (configurations.length ? (
+                <TextField select fullWidth label='Configuration' value={piece.configuration.key} disabled={isWorking} onChange={e => tryChange( {configuration: e.target.value} )}>
+                  {configurations.map( c => <MenuItem key={c.key} value={c.key}>{c.label}</MenuItem> )}
+                </TextField>
+              ) : (
+                <div>
+                  <Typography variant='body2' color='text.secondary'>Configuration</Typography>
+                  <Typography variant='h5' component='p'>{piece.configuration.label}</Typography>
+                </div>
+              ))}
               {piece.values.length > 0 && (
                 <dl className='grid grid-cols-2 gap-6 m-0' style={{opacity: isWorking ? 0.5 : 1}}>
                   {piece.values.map( v => (
                     <div key={v.key}>
-                      <Typography component='dt' variant='body2' color='text.secondary'>{v.label}</Typography>
-                      <Typography component='dd' variant='h5' className='m-0'>{v.value}</Typography>
+                      {v.prices && choosePrice ? (
+                        <dt>
+                          <ToggleButtonGroup exclusive size='small' color='primary' aria-label='Price' value={priceLevel} onChange={(e, level) => level && setPriceLevel( level )} className='mbe-1'>
+                            {[...PRICE_LEVELS].reverse().map( l => <ToggleButton key={l.key} value={l.key} className='plb-0.5'>{l.label}</ToggleButton> )}
+                          </ToggleButtonGroup>
+                        </dt>
+                      ) : (
+                        <Typography component='dt' variant='body2' color='text.secondary'>{v.label}</Typography>
+                      )}
+                      <Typography component='dd' variant='h5' className='m-0'>{v.prices?.[priceLevel] ?? v.value}</Typography>
                     </div>
                   ) )}
                 </dl>

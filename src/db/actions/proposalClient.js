@@ -3,7 +3,7 @@
 import { headers } from 'next/headers'
 
 import { auth } from '@/libs/auth'
-import { proposalByToken, recordView, resizedPiece } from '@/libs/proposals'
+import { changedPiece, proposalByToken, recordView } from '@/libs/proposals'
 
 // What a Proposal's page calls for its client. These run signed out: the
 // link's token is all that lets them in, and only to that Proposal (see
@@ -12,7 +12,7 @@ import { proposalByToken, recordView, resizedPiece } from '@/libs/proposals'
 const GONE = 'This proposal is no longer available'
 
 // -> {piece} or {error}
-export async function resizeProposalPiece( token, pieceId, size )
+export async function changeProposalPiece( token, pieceId, change )
 {
   const proposal = await proposalByToken( token )
 
@@ -21,7 +21,7 @@ export async function resizeProposalPiece( token, pieceId, size )
 
   try
   {
-    return {piece: resizedPiece( proposal, pieceId, size )}
+    return {piece: changedPiece( proposal, pieceId, change )}
   }
   catch( error )
   {
