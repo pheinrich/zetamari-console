@@ -24,3 +24,7 @@ An Order entered by hand had no sale behind it: Order lines carry no prices, by 
 ## Invoices made from estimates (2026-12-28)
 
 An Estimate is invoiced in QuickBooks when the order ships, so a link to the Estimate alone never reached what was billed. The console now looks up the Estimates that have no Invoice yet, once a day (`/api/cron/quickbooks`, a Vercel cron that needs `CRON_SECRET`) and when someone clicks "Check QuickBooks", and links the Invoices QuickBooks says were made from them. It copies only their id and number, no amounts or status, and writes nothing to QuickBooks. (It looks up the invoices of class seats entered by hand the same way. Unlinking a document also asks QuickBooks, whether it's really been deleted or voided.) A sale therefore has any number of documents (`QuickBooksDocs`) rather than one.
+
+## Documents made in QuickBooks (2026-12-29)
+
+A sale entered in QuickBooks before the console knew of it could only be started a second time. It can now be linked by its document's number, looked up in QuickBooks live (never in the imported history) and confirmed by a person, who is warned when its customer differs or another sale is linked to it; one document can cover several sales, so neither blocks. These links are marked `linkedByHand`, and unlinking one doesn't require deleting the document, as it does for one the console started, where forgetting a live document would invite a duplicate.

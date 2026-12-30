@@ -13,7 +13,7 @@ import { checkOrderQbo, deleteOrder, startOrderQboDoc } from '@/db/actions/order
 import { useConfirm } from '@/contexts/confirmContext'
 import { channelLabel } from '../../channel-orders/channelOrderFormat'
 import { announceQbo } from '../../channel-orders/[id]/AcceptDialog'
-import { CheckQuickBooksButton, QBO_LABELS, QboDocLinks } from '../../channel-orders/[id]/QboDocButtons'
+import QuickBooksMenu from '../../channel-orders/[id]/QuickBooksMenu'
 
 export default function OrderDetailActions( {order} )
 {
@@ -53,30 +53,24 @@ export default function OrderDetailActions( {order} )
     } )
   }
 
-  // Several sales (combined Orders) name their channels
-  const several = order.ChannelOrders.length > 1
-  const of = c => several ? ` (${channelLabel( c.channel )} #${c.externalOrderId})` : ''
+  // Its sales (several, for combined Orders); or, for an Order entered by
+  // hand, the one that starting or linking a document would record; and its
+  // class seats' invoices, which are linked from the class's page
+  const sales = [
+    ...order.ChannelOrders.map( c => ({
+      key: `sale${c.id}`,
+      name: `${channelLabel( c.channel )} #${c.externalOrderId}`,
+      docs: c.qbo.docs,
+      target: c.channel === 'quickbooks' ? null : {channelOrderId: c.id},
+      start: c.qbo.becomes && {type: c.qbo.becomes, run: () => startQboDoc( c.id )},
+    }) ),
+    order.qbo?.becomes && {key: 'direct', docs: [], target: {orderId: order.id}, start: {type: order.qbo.becomes, run: () => startQboDoc()}},
+    order.classInvoices.length > 0 && {key: 'class', name: 'Class', docs: order.classInvoices.map( i => ({id: i.url, type: 'Invoice', docNumber: i.label, url: i.url}) )},
+  ].filter( Boolean )
 
   return (
     <div className='flex flex-wrap gap-4'>
-      {order.ChannelOrders.map( c => c.qbo.docs.length ? (
-        <QboDocLinks key={c.id} qbo={c.qbo} suffix={of( c )} />
-      ) : c.qbo.becomes && (
-        <Button key={c.id} variant='outlined' disabled={isPending} onClick={() => startQboDoc( c.id )} startIcon={<i className='ri-book-2-line' />}>
-          Start QuickBooks {QBO_LABELS[c.qbo.becomes]}{of( c )}
-        </Button>
-      ) )}
-      {order.qbo?.becomes && (
-        <Button variant='outlined' disabled={isPending} onClick={() => startQboDoc()} startIcon={<i className='ri-book-2-line' />}>
-          Start QuickBooks {QBO_LABELS[order.qbo.becomes]}
-        </Button>
-      )}
-      {order.ChannelOrders.some( c => c.qbo.canCheck ) && <CheckQuickBooksButton check={() => checkOrderQbo( order.id )} />}
-      {order.classInvoices.map( i => (
-        <Button key={i.url} component='a' href={i.url} target='_blank' rel='noopener noreferrer' variant='outlined' startIcon={<i className='ri-book-2-line' />}>
-          QuickBooks Invoice {i.label}
-        </Button>
-      ) )}
+      <QuickBooksMenu sales={sales} disabled={isPending} check={order.ChannelOrders.some( c => c.qbo.canCheck ) ? () => checkOrderQbo( order.id ) : null} />
       {order.liveClasses.map( c => (
         <Button key={`class${c.id}`} variant='outlined' component={Link} href={`/live-classes/${c.id}`} startIcon={<i className='ri-graduation-cap-line' />}>
           {c.name}
