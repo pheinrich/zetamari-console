@@ -5,6 +5,7 @@ import Typography from '@mui/material/Typography'
 
 import { readProposal } from '@/db/actions/proposal'
 import When from '../When'
+import MarkSeen from './MarkSeen'
 import ProposalActions from './ProposalActions'
 import ProposalActivity from './ProposalActivity'
 import ProposalPieces from './ProposalPieces'
@@ -17,6 +18,7 @@ export default async function ProposalPage( {params} )
 
   return (
     <div className='flex flex-col gap-6'>
+      <MarkSeen id={proposal.id} eventId={proposal.events[0]?.id} />
       <Card>
         <CardContent className='flex flex-wrap items-center justify-between gap-6'>
           <div className='flex flex-col gap-1'>

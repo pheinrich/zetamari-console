@@ -1,5 +1,7 @@
 import { randomBytes } from 'crypto'
 
+import { Op, Sequelize } from 'sequelize'
+
 import { computeAreaStats, computeVisualizerStats, CONFIGURATIONS, INCLUDE_PRESETS, MATERIAL_ROWS, presetInclude, PRICING_ROWS, sumRows, sumWeightRows, formatAreaFt2, formatWeightLb } from '@/app/(dashboard)/(private)/calculator/configurationCost'
 import { DEFAULT_SETTINGS } from '@/app/(dashboard)/(private)/calculator/mirrorSettings'
 import { labelForEntry, resolveEntryMirror } from '@/app/(dashboard)/(private)/calculator/resolveEntryMirror'
@@ -257,6 +259,14 @@ export async function recordView( proposal, {ref, visitor, userAgent} )
 
   return true
 }
+
+// Counts client views the console hasn't shown yet: those since each
+// Proposal's page was last opened there, by anyone. `options` are count()'s.
+export const countNewViews = options => ProposalEvent.count( {
+  where: {type: 'view', id: {[Op.gt]: Sequelize.fn( 'COALESCE', Sequelize.col( 'Proposal.seenEventId' ), 0 )}},
+  include: [{model: Proposal, attributes: [], required: true}],
+  ...options,
+} )
 
 export const isRef = ref => typeof ref === 'string' && /^[a-z0-9]{6,16}$/.test( ref )
 

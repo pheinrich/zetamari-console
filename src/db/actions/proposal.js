@@ -2,13 +2,13 @@
 
 import { notFound, unauthorized } from 'next/navigation'
 
-import { Sequelize } from 'sequelize'
+import { Op, Sequelize } from 'sequelize'
 
 import Person from '@/db/models/Person'
 import Proposal, { ProposalEvent } from '@/db/models/Proposal'
 import sequelize from '@/db/sequelize'
 import { auth } from '@/libs/auth'
-import { checkInclude, checkPieces, currentCosts, isRef, newToken, proposalEntries, publicProposal } from '@/libs/proposals'
+import { checkInclude, checkPieces, countNewViews, currentCosts, isRef, newToken, proposalEntries, publicProposal } from '@/libs/proposals'
 import { customerDisplayName, customerFullName, personDisplayName } from '@/utils/customerName'
 import { proposalConfig } from '@/utils/proposals'
 
@@ -81,18 +81,20 @@ export async function createProposal( data, gallery )
   } )
 }
 
-// Every Proposal, newest first, with how often it's been shared and viewed
+// Every Proposal, newest first, with how often it's been shared and viewed,
+// and viewed since its page was last opened in the console (`newViews`)
 export async function readProposals()
 {
   await requireSession()
 
-  const [proposals, events] = await Promise.all( [
+  const [proposals, events, newViews] = await Promise.all( [
     Proposal.findAll( {attributes: ['id', 'title', 'linkEnabled', 'createdAt', 'entries'], include: [{model: Person, as: 'Customer'}], order: [['id', 'DESC']]} ),
     ProposalEvent.findAll( {
       attributes: ['proposalId', 'type', [Sequelize.fn( 'COUNT', Sequelize.col( 'id' ) ), 'count'], [Sequelize.fn( 'MAX', Sequelize.col( 'at' ) ), 'last']],
       group: ['proposalId', 'type'],
       raw: true,
     } ),
+    countNewViews( {attributes: ['proposalId'], group: ['proposalId']} ),
   ] )
 
   const of = (id, type) => {
@@ -110,6 +112,7 @@ export async function readProposals()
     customer: p.Customer ? {id: p.Customer.id, name: customerDisplayName( p.Customer )} : null,
     shares: of( p.id, 'share' ),
     views: of( p.id, 'view' ),
+    newViews: Number( newViews.find( v => v.proposalId === p.id )?.count ?? 0 ),
   }) )
 }
 
@@ -154,6 +157,23 @@ export async function readProposal( id )
       device: e.device,
     }) ),
   }
+}
+
+// Its page has shown its events up to `eventId`. Never goes back, should an
+// older page say so late -> {changed}
+export async function markProposalSeen( id, eventId )
+{
+  await requireSession()
+
+  if( !Number.isInteger( id ) || !Number.isInteger( eventId ) )
+    return {changed: false}
+
+  const [count] = await Proposal.update( {seenEventId: eventId}, {
+    where: {id, seenEventId: {[Op.or]: [null, {[Op.lt]: eventId}]}},
+    silent: true,   // not a change to the Proposal itself
+  } )
+
+  return {changed: count > 0}
 }
 
 // Its pieces, to open in the Visualizer -> {id, title, entries} or null
