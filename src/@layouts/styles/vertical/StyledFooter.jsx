@@ -7,7 +7,10 @@ import themeConfig from '@configs/themeConfig'
 // Util Imports
 import { verticalLayoutClasses } from '@layouts/utils/layoutClasses'
 
+// --bottom-bar-height: a bar fixed to the bottom of the screen (LightboxBar)
 const StyledFooter = styled.footer`
+  margin-block-end: var(--bottom-bar-height, 0px);
+
   &.${verticalLayoutClasses.footerContentCompact} {
     &.${verticalLayoutClasses.footerDetached} {
       margin-inline: auto;

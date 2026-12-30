@@ -9,7 +9,7 @@ const ScrollToTopStyled = styled('div')(({ theme }) => ({
   zIndex: 'var(--mui-zIndex-fab)',
   position: 'fixed',
   insetInlineEnd: theme.spacing(10),
-  insetBlockEnd: theme.spacing(14)
+  insetBlockEnd: `calc(${theme.spacing(14)} + var(--bottom-bar-height, 0px))` // above a bar fixed there (LightboxBar)
 }))
 
 const ScrollToTop = props => {

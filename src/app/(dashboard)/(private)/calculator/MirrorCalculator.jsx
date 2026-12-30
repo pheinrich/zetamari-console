@@ -22,7 +22,6 @@ import ListItemText from '@mui/material/ListItemText'
 import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
 import Stack from '@mui/material/Stack'
-import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 
 import { build } from '@/libs/mirror'
@@ -40,8 +39,7 @@ import ParamsPanel from './ParamsPanel'
 import MirrorView from './MirrorView'
 import MirrorToolbar from './MirrorToolbar'
 import StatsSummary, { presetInclude } from './StatsSummary'
-import LightboxStrip from './LightboxStrip'
-import ComparisonTable from './ComparisonTable'
+import LightboxBar from './LightboxBar'
 import ViewSettingsDialog from './ViewSettingsDialog'
 import { useConfirm } from '@/contexts/confirmContext'
 
@@ -63,11 +61,10 @@ function reportHref( pathname, params )
 }
 
 // The calculator: one working panel (editable label, live preview,
-// dimensions, stats) plus a lightbox strip of saved snapshots below it,
-// and a sortable comparison table below that. Replaces the earlier
-// side-by-side multi-panel board - comparison now happens by clicking
-// between saved thumbnails (or comparison table rows) rather than
-// viewing many panels at once.
+// dimensions, stats) plus a lightbox of saved snapshots along the bottom
+// of the screen (LightboxBar). Replaces the earlier side-by-side
+// multi-panel board - comparison now happens by clicking between saved
+// thumbnails rather than viewing many panels at once.
 //
 // `initialState` comes from urlCodec's decodeInitialState(): {current,
 // gallery, pinned}, already fully resolved (contour ids + label, not a
@@ -279,9 +276,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
   // matter which entry I click". Pricing/Weight overrides, per the
   // 2026-08-19 revision, are never pin-gated - they always follow the
   // entry being loaded, defaulting to "no overrides" for one that's never
-  // had any set. Also used when a comparison table row's name is clicked
-  // (see handleSelectFromTable below) - clicking a name is meant to behave
-  // exactly like clicking the matching thumbnail.
+  // had any set.
   function loadEntry( entry )
   {
     setSubstrateInfoState( {
@@ -342,30 +337,6 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
 
       return next
     })
-  }
-
-  // Applies a full reordering - used by the comparison table's column
-  // sort, as opposed to reorderGallery's single drag move above. Reuses
-  // the same `gallery` state the lightbox strip and every comparison
-  // section already derive from, so sorting by any stat reorders all of
-  // them together.
-  function applyGalleryOrder( orderedIds )
-  {
-    setGallery( prev => {
-      const byId = new Map( prev.map( e => [e.id, e] ) )
-
-      return orderedIds.map( id => byId.get( id ) ).filter( Boolean )
-    })
-  }
-
-  // Clicking a name in the comparison table selects that entry exactly as
-  // if its lightbox thumbnail had been clicked directly.
-  function handleSelectFromTable( id )
-  {
-    const entry = gallery.find( e => e.id === id )
-
-    if( entry )
-      loadEntry( entry )
   }
 
   // Resets the working panel to a blank shape and clears the label/
@@ -764,56 +735,18 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
             </div>
           </Stack>
         )}
-
-        <Divider />
-
-        <div>
-          <Stack direction='row' alignItems='center' justifyContent='space-between' className='mbe-2'>
-            <Typography variant='subtitle1'>Lightbox</Typography>
-            <Stack direction='row'>
-              <Tooltip title={0 === gallery.length ? 'Add prototypes to the lightbox first' : 'Print a report of the lightbox'}>
-                <span>
-                  <IconButton
-                    onClick={() => setPrintReportUrl( reportHref( '/calculator/report/lightbox', {gallery: encodeEntryList( gallery )} ) )}
-                    size='small'
-                    disabled={0 === gallery.length}
-                  >
-                    <i className='ri-printer-line' />
-                  </IconButton>
-                </span>
-              </Tooltip>
-              <Tooltip title='Remove all lightbox entries'>
-                <span>
-                  <IconButton size='small' onClick={clearLightbox} disabled={0 === gallery.length}>
-                    <i className='ri-delete-bin-line' />
-                  </IconButton>
-                </span>
-              </Tooltip>
-            </Stack>
-          </Stack>
-          {1 < gallery.length && (
-            <Typography variant='body2' color='text.secondary' className='mbe-2'>
-              Drag a thumbnail to reorder the lightbox.
-            </Typography>
-          )}
-          <LightboxStrip
-            gallery={gallery}
-            contours={contours}
-            selectedId={selectedId}
-            onSelect={loadEntry}
-            onRemove={removeFromLightbox}
-            onReorder={reorderGallery}
-          />
-        </div>
-
-        <ComparisonTable
-          gallery={gallery}
-          contours={contours}
-          selectedId={selectedId}
-          onSelectEntry={handleSelectFromTable}
-          onReorder={applyGalleryOrder}
-        />
       </CardContent>
+
+      <LightboxBar
+        gallery={gallery}
+        contours={contours}
+        selectedId={selectedId}
+        onSelect={loadEntry}
+        onRemove={removeFromLightbox}
+        onReorder={reorderGallery}
+        onPrint={() => setPrintReportUrl( reportHref( '/calculator/report/lightbox', {gallery: encodeEntryList( gallery )} ) )}
+        onClear={clearLightbox}
+      />
 
       <ViewSettingsDialog
         open={viewSettingsOpen}
