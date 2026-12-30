@@ -9,6 +9,7 @@ import Typography from '@mui/material/Typography'
 import MirrorToolbar from '@/app/(dashboard)/(private)/calculator/MirrorToolbar'
 import MirrorView from '@/app/(dashboard)/(private)/calculator/MirrorView'
 import ParamsPanel from '@/app/(dashboard)/(private)/calculator/ParamsPanel'
+import FooterContent from '@components/layout/vertical/FooterContent'
 import { recordProposalView, resizeProposalPiece } from '@/db/actions/proposalClient'
 import ClientLogo from './ClientLogo'
 
@@ -155,6 +156,8 @@ export default function ProposalView( {token, shareRef, proposal} )
           </div>
         )}
       </main>
+
+      <footer className='is-full pli-6 pbe-4 mli-auto' style={{maxInlineSize: 1100}}><FooterContent /></footer>
 
       <nav
         aria-label='Pieces'
