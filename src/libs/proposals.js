@@ -1,6 +1,6 @@
 import { randomBytes } from 'crypto'
 
-import { computeAreaStats, computeVisualizerStats, INCLUDE_PRESETS, MATERIAL_ROWS, presetInclude, PRICING_ROWS, sumRows, sumWeightRows, formatAreaFt2, formatWeightLb } from '@/app/(dashboard)/(private)/calculator/configurationCost'
+import { computeAreaStats, computeVisualizerStats, CONFIGURATIONS, INCLUDE_PRESETS, MATERIAL_ROWS, presetInclude, PRICING_ROWS, sumRows, sumWeightRows, formatAreaFt2, formatWeightLb } from '@/app/(dashboard)/(private)/calculator/configurationCost'
 import { DEFAULT_SETTINGS } from '@/app/(dashboard)/(private)/calculator/mirrorSettings'
 import { labelForEntry, resolveEntryMirror } from '@/app/(dashboard)/(private)/calculator/resolveEntryMirror'
 import Contour from '@/db/models/Contour'
@@ -9,7 +9,7 @@ import CostFactor from '@/db/models/CostFactor'
 import Proposal, { ProposalEvent } from '@/db/models/Proposal'
 import Settings from '@/db/models/Settings'
 import { constrainedHeight, constrainedWidth } from '@/utils/constrainedShape'
-import { PROPOSAL_VALUES, proposalConfig } from '@/utils/proposals'
+import { clientChoices, PRICE_LEVELS, PROPOSAL_VALUES, proposalConfig } from '@/utils/proposals'
 import { cleanRichText, richTextLength } from '@/utils/richText'
 
 // Proposals: Visualizer lightboxes shared with clients by a link (see
@@ -17,7 +17,8 @@ import { cleanRichText, richTextLength } from '@/utils/richText'
 // publicProposal() alone: finished shapes and the values its config turns
 // on, already formatted. Everything they come from - rates, markup, cost of
 // goods, the customer, the lightbox's own what-if numbers - stays here,
-// which is why a client's change of size is worked out here as well.
+// which is why a client's change of size or configuration is worked out here
+// as well.
 //
 // A Proposal keeps the contours, settings and cost factors its figures are
 // made from, so that one a client has been sent doesn't change when those
@@ -108,12 +109,20 @@ export function publicProposal( proposal )
     message: proposal.message,
     dimensions: config.dimensions,
     controls: config.controls,
+    configurations: configurationsFor( config ),
+    choosePrice: clientChoices( config ).price,
     pieces: proposal.entries.map( e => publicPiece( e, proposal.costs, config ) ).filter( Boolean ),
   }
 }
 
+// The configurations a client can choose from: the real ones, and whichever
+// the Proposal has if that's all of it or nothing
+const configurationsFor = config => clientChoices( config ).configuration
+  ? INCLUDE_PRESETS.filter( p => p.key === config.include || CONFIGURATIONS.some( c => c.key === p.key ) ).map( ({key, label}) => ({key, label}) )
+  : []
+
 // One piece as a client may see it, or null if it can't be drawn
-function publicPiece( entry, costs, config )
+function publicPiece( entry, costs, config, configuration = config.include )
 {
   const mirror = resolveEntryMirror( entry, costs.contours )
 
@@ -135,7 +144,8 @@ function publicPiece( entry, costs, config )
     hasInside: Boolean( entry.insideId ),
     settings: {showBack, showDims, showGlass, zoom},
     mirror: drawing( mirror ),
-    values: valuesOf( entry, mirror, costs, config ),
+    configuration: config.values.configuration ? {key: configuration, label: INCLUDE_PRESETS.find( p => p.key === configuration )?.label} : null,
+    values: valuesOf( entry, mirror, costs, config, configuration ),
     notes: config.values.notes ? entry.notes ?? null : null,
   }
 }
@@ -154,22 +164,29 @@ function drawing( {outside, inside, glass, rabbet, border} )
   }
 }
 
-// [{key, label, value}], only those turned on
-function valuesOf( entry, mirror, costs, config )
+// [{key, label, value}], only those turned on. A price that can be switched
+// has both `prices` ({wholesale, retail}).
+function valuesOf( entry, mirror, costs, config, configuration )
 {
   const contour = id => costs.contours.find( c => c.id === id )
   const stats = computeVisualizerStats( entry, contour( entry.outsideId ), contour( entry.insideId ), contour( entry.rabbetId ), costs.settings, costs.factors, entry.pricingOverrides, entry.weightOverrides )
   const areas = computeAreaStats( mirror, stats.computed )
-  const include = presetInclude( config.include )
+  const include = presetInclude( configuration )
+  const price = level => sumRows( PRICING_ROWS, stats.rowsByKey, include ).totals[level].toLocaleString( 'en-US', {style: 'currency', currency: 'USD'} )
 
   const texts = {
     mosaicArea: () => formatAreaFt2( areas.mosaicSurface ),
     mirrorArea: () => formatAreaFt2( areas.visibleMirror ),
     weight: () => formatWeightLb( sumWeightRows( MATERIAL_ROWS, stats.weight, include ) ),
-    price: () => sumRows( PRICING_ROWS, stats.rowsByKey, include ).totals[config.priceLevel].toLocaleString( 'en-US', {style: 'currency', currency: 'USD'} ),
+    price: () => price( config.priceLevel ),
   }
 
-  return PROPOSAL_VALUES.filter( v => config.values[v.key] ).map( ({key, label}) => ({key, label, value: texts[key]()}) )
+  return PROPOSAL_VALUES.filter( v => config.values[v.key] ).map( ({key, label}) => ({
+    key,
+    label,
+    value: texts[key](),
+    ...(key === 'price' && clientChoices( config ).price && {prices: Object.fromEntries( PRICE_LEVELS.map( l => [l.key, price( l.key )] ) )}),
+  }) )
 }
 
 // The Proposal a link is for, or null when there's none or its link is off
@@ -178,10 +195,10 @@ export async function proposalByToken( token )
   return typeof token === 'string' && /^[\w-]{20,32}$/.test( token ) ? Proposal.findOne( {where: {token, linkEnabled: true}} ) : null
 }
 
-// A client trying one of its pieces at another size -> the piece. Nothing
-// is saved. Only the dimensions its config lets them change are taken from
-// `size` ({width, height, border}). Throws an Error they can read.
-export function resizedPiece( proposal, pieceId, size )
+// A client trying one of its pieces another way -> the piece. Nothing is
+// saved. Only what its config lets them change is taken from `change`
+// ({width, height, border, configuration}). Throws an Error they can read.
+export function changedPiece( proposal, pieceId, change )
 {
   const config = proposalConfig( proposal.config )
   const saved = proposal.entries.find( e => e.id === pieceId )
@@ -193,7 +210,7 @@ export function resizedPiece( proposal, pieceId, size )
 
   for( const key of ['width', 'height', 'border'] )
     if( config.dimensions[key] )
-      entry[key] = number( size?.[key] )
+      entry[key] = number( change?.[key] )
 
   const outside = proposal.costs.contours.find( c => c.id === entry.outsideId )
   const shapeKey = outside?.svgData ? undefined : outside?.shape?.key
@@ -215,7 +232,9 @@ export function resizedPiece( proposal, pieceId, size )
   if( !mirror || (!mirror.inside?.dims && resolveEntryMirror( saved, proposal.costs.contours )?.inside?.dims) )
     throw new Error( 'That size won\'t work for this shape - try a narrower border' )
 
-  return publicPiece( entry, proposal.costs, config )
+  const configuration = configurationsFor( config ).find( c => c.key === change?.configuration )?.key
+
+  return publicPiece( entry, proposal.costs, config, configuration )
 }
 
 const SAME_VISIT_MINUTES = 30
