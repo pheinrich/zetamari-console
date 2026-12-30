@@ -44,6 +44,7 @@ import {
   formatTBD,
 } from './configurationCost'
 import CreateNewProductDialog from './CreateNewProductDialog'
+import NotesTab from './NotesTab'
 
 // --- Row/column definitions -------------------------------------------------
 
@@ -563,6 +564,10 @@ export default function StatsSummary( {
   weightOverrides,
   onWeightOverrideCommit,
   onWeightOverrideRevert,
+  notes,
+  notesKey,
+  onNotesChange,
+  inLightbox,
 } )
 {
   const [tabOrder, setTabOrder] = useState( () => TABS.map( t => t.key ) )
@@ -689,6 +694,7 @@ export default function StatsSummary( {
       )}
       {active?.key === 'packaging' && <MetricTable rows={PACKAGING_ROWS} columns={PACKAGING_COLUMNS} values={{}} />}
       {active?.key === 'production' && <ProductionTable computed={stats.computed} />}
+      {active?.key === 'notes' && <NotesTab key={notesKey} notes={notes} onChange={onNotesChange} inLightbox={inLightbox} />}
       {active?.key === 'pricing' && (
         <>
           <Stack direction='row' justifyContent='flex-end' className='mbe-2'>

@@ -64,8 +64,8 @@ export default async function CalculatorPage( {searchParams} )
 
   if( openProposal )
   {
-    initialState.current = proposal.entries[0]
-    initialState.gallery = proposal.entries
+    initialState.gallery = proposal.entries.map( e => ({...e, notes: e.notes ?? null}) )
+    initialState.current = initialState.gallery[0]
   }
 
   // Whether this request actually named a shape (current/productId/panels)
@@ -109,7 +109,8 @@ export default async function CalculatorPage( {searchParams} )
       costFactors={costFactors}
       fromExplicitLink={fromExplicitLink}
       galleryFromExplicitLink={galleryFromExplicitLink}
-      proposal={proposal && {id: proposal.id, title: proposal.title}}
+      proposal={proposal}
+      selectFirst={Boolean( openProposal )}
     />
   )
 }

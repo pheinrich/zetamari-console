@@ -28,7 +28,8 @@ Proposal.belongsTo( Person, {foreignKey: 'customerId', as: 'Customer', onDelete:
 Proposal.belongsTo( Person, {foreignKey: 'createdById', as: 'CreatedBy', onDelete: 'SET NULL'} )
 
 // Each time a Proposal was shared (by `personId`, with `recipient`, by
-// `method`) or viewed. `ref` tags a share's link, and says which share's
+// `method`) or viewed, or `personId` replaced its pieces or turned its link
+// off or on. `ref` tags a share's link, and says which share's
 // link a view came by. `visitor` is a random id kept by the browser, to
 // tell a return visit from another person's.
 export const ProposalEvent = sequelize.define(
@@ -36,7 +37,7 @@ export const ProposalEvent = sequelize.define(
   {
     id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
     proposalId: { type: DataTypes.INTEGER, allowNull: false, references: { model: Proposal, key: 'id' } },
-    type: { type: DataTypes.ENUM( 'share', 'view' ), allowNull: false },
+    type: { type: DataTypes.ENUM( 'share', 'view', 'pieces', 'linkOff', 'linkOn' ), allowNull: false },
     at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
     ref: { type: DataTypes.STRING( 16 ) },
     method: { type: DataTypes.STRING( 16 ) },

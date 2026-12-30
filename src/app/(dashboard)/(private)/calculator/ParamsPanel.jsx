@@ -100,7 +100,7 @@ export default function ParamsPanel( {substrateInfo, setSubstrateInfo, contours,
 
   return (
     <Stack spacing={4}>
-      <Stack direction='row' spacing={2} flexWrap='wrap' justifyContent='center'>
+      <Stack direction='row' spacing={2} useFlexGap flexWrap='wrap' justifyContent='center' sx={{rowGap: 4}}>
         <TextField
           label='Width'
           style={{width: 110}}

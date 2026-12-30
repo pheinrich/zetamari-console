@@ -12,11 +12,11 @@ _Avoid_: Artist — "Owner" is the broader, more accurate term since it covers b
 Hired help who performs production labor alongside an Owner. Paired with Owner in labor cost-split calculations (`CostFactor.defaultOwnerSharePercent`).
 
 **Proposal**:
-A copy of a Visualizer lightbox shared with a client by an unguessable link, open to anyone who has it without signing in. Its settings say which values the client sees (mosaic surface area, visible mirror area, weight, price), which of the preview's controls they get, which dimensions they may try changing (never saved), what weight and price add up (one of the Visualizer's row presets), and whether price is retail or wholesale. It keeps the shapes and costs it was made with, so its figures only change when someone updates it. Its link can be turned off and on.
+A copy of a Visualizer lightbox shared with a client by an unguessable link, open to anyone who has it without signing in. Its settings say which values the client sees (mosaic surface area, visible mirror area, weight, price) and whether they see each piece's notes (written in the Visualizer's Notes tab), which of the preview's controls they get, which dimensions they may try changing (never saved), what weight and price add up (one of the Visualizer's row presets), and whether price is retail or wholesale. It keeps the shapes and costs it was made with, so its figures only change when someone updates it. Its link can be turned off and on.
 _Avoid_: Design Link — the name it was planned under (docs/adr/0002). Portal — reserved for a possible future signed-in customer experience, not built.
 
 **Proposal Event**:
-One time a Proposal was shared (link copied, or an email started; by whom and for whom) or viewed. Each share has a tagged link of its own, so a view says which share it came from. Repeat loads of one link by one browser within half an hour are one view, and signed-in console users' visits aren't recorded.
+One time a Proposal was shared (link copied, or an email started; by whom and for whom), viewed, or changed: its pieces replaced from the Visualizer, or its link turned off or on, and by whom. Each share has a tagged link of its own, so a view says which share it came from. Repeat loads of one link by one browser within half an hour are one view, and signed-in console users' visits aren't recorded.
 
 ## Order intake
 

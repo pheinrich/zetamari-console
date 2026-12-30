@@ -4,8 +4,9 @@
 //   ?gallery=<entry>,<entry>  - the lightbox strip, in order
 //   ?pinned=1                 - whether view settings are pinned (see
 //                                MirrorCalculator's Pin/Unpin Settings)
-//   ?tabVisible=<keys>        - which StatsSummary tabs show (comma-list of
-//                                visible TABS keys - see encodeFlagSet)
+//   ?tabsHidden=<keys>        - which StatsSummary tabs don't show (comma-
+//                                list of TABS keys). Older links have
+//                                ?tabVisible=, listing those that do
 //   ?pricingColumns=<keys>    - which Pricing columns show (comma-list of
 //                                visible PRICING_COLUMNS keys)
 //
@@ -23,6 +24,9 @@
 // encodePricingState/decodePricingState below) since include/
 // pricingOverrides/weightOverrides are variable-shape maps, not a fixed
 // handful of scalar fields the way everything else here is.
+//
+// An entry's `notes` are left out: rich text for every piece would make the
+// URL too long for the server to accept. See restoreNotes.js.
 //
 // Also still honors three older link formats, each resolved against a
 // product (needing `contours`/`substrateProducts`, passed in from the
@@ -126,6 +130,23 @@ export function decodeFlagSet( value, allKeys, defaultValue = true )
   return Object.fromEntries( allKeys.map( key => [key, onKeys.has( key )] ) )
 }
 
+// Hidden rather than visible ones, so that an older link shows a tab that's
+// been added since
+export const encodeHiddenTabs = tabVisible => TAB_KEYS.filter( key => !tabVisible[key] ).join( LIST_SEP )
+
+function decodeTabVisible( params )
+{
+  if( undefined !== params?.tabsHidden )
+  {
+    const hidden = params.tabsHidden.split( LIST_SEP )
+
+    return Object.fromEntries( TAB_KEYS.map( key => [key, !hidden.includes( key )] ) )
+  }
+
+  // From before there was a Notes tab
+  return {...decodeFlagSet( params?.tabVisible, TAB_KEYS ), notes: true}
+}
+
 export function encodeEntryList( entries )
 {
   return entries.map( encodeEntry ).join( LIST_SEP )
@@ -215,7 +236,7 @@ export function decodeEntryList( value, contours, substrateProducts )
 // `current`-format link (or lack of one) was actually present.
 export function decodeInitialState( params, contours, substrateProducts )
 {
-  const tabVisible = decodeFlagSet( params?.tabVisible, TAB_KEYS )
+  const tabVisible = decodeTabVisible( params )
   const pricingColumnVisible = decodeFlagSet( params?.pricingColumns, PRICING_COLUMN_KEYS )
 
   if( params?.current )

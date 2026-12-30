@@ -10,7 +10,7 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 
 import { searchCustomers } from '@/db/actions/channelOrder'
-import { PRICE_LEVELS, PROPOSAL_CONTROLS, PROPOSAL_DIMENSIONS, PROPOSAL_VALUES } from '@/utils/proposals'
+import { PRICE_LEVELS, PROPOSAL_CONTROLS, PROPOSAL_DIMENSIONS, PROPOSAL_SHOWN } from '@/utils/proposals'
 import { INCLUDE_PRESETS } from '../calculator/configurationCost'
 
 // A Proposal's settings, for making one and for editing it: `value` is
@@ -61,8 +61,8 @@ export default function ProposalFields( {value, onChange} )
 
       <div className='grid gap-5 sm:grid-cols-3'>
         <div className='flex flex-col'>
-          <Typography className='font-medium' color='text.primary'>Values shown</Typography>
-          {checkboxes( 'values', PROPOSAL_VALUES )}
+          <Typography className='font-medium' color='text.primary'>Shown with each piece</Typography>
+          {checkboxes( 'values', PROPOSAL_SHOWN )}
         </div>
         <div className='flex flex-col'>
           <Typography className='font-medium' color='text.primary'>Preview controls</Typography>

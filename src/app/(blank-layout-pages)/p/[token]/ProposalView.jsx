@@ -6,11 +6,13 @@ import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
 
-import Logo from '@components/layout/shared/Logo'
 import MirrorToolbar from '@/app/(dashboard)/(private)/calculator/MirrorToolbar'
 import MirrorView from '@/app/(dashboard)/(private)/calculator/MirrorView'
 import ParamsPanel from '@/app/(dashboard)/(private)/calculator/ParamsPanel'
+import RichText from '@components/RichText'
+import FooterContent from '@components/layout/vertical/FooterContent'
 import { recordProposalView, resizeProposalPiece } from '@/db/actions/proposalClient'
+import ClientLogo from './ClientLogo'
 
 const PREVIEW_SIZE = 460
 const THUMBNAIL_SIZE = 96
@@ -108,7 +110,7 @@ export default function ProposalView( {token, shareRef, proposal} )
     <div className='flex flex-col min-bs-[100dvh]'>
       <main className='flex flex-col gap-6 flex-auto is-full p-6 mli-auto' style={{maxInlineSize: 1100}}>
         <header className='flex flex-col gap-3'>
-          <Logo />
+          <ClientLogo />
           <Typography variant='h4' component='h1' className='[overflow-wrap:anywhere]'>{title}</Typography>
           {message && <Typography className='whitespace-pre-line [overflow-wrap:anywhere]'>{message}</Typography>}
         </header>
@@ -151,10 +153,18 @@ export default function ProposalView( {token, shareRef, proposal} )
                   ) )}
                 </dl>
               )}
+              {piece.notes && (
+                <div>
+                  <Typography variant='body2' color='text.secondary' className='mbe-1'>Notes</Typography>
+                  <RichText doc={piece.notes} />
+                </div>
+              )}
             </div>
           </div>
         )}
       </main>
+
+      <footer className='is-full pli-6 pbe-4 mli-auto' style={{maxInlineSize: 1100}}><FooterContent /></footer>
 
       <nav
         aria-label='Pieces'

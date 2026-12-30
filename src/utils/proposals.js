@@ -16,6 +16,9 @@ export const PROPOSAL_VALUES = [
   {key: 'price', label: 'Price'},
 ]
 
+// What can be shown with a piece: its values and its notes
+export const PROPOSAL_SHOWN = [...PROPOSAL_VALUES, {key: 'notes', label: 'Notes'}]
+
 // The preview's controls, as MirrorToolbar's `controls` names them
 export const PROPOSAL_CONTROLS = [
   {key: 'outsideDims', label: 'Outside dimensions'},
@@ -41,7 +44,7 @@ export function proposalConfig( given = {} )
 {
   return {
     dimensions: flags( PROPOSAL_DIMENSIONS, given?.dimensions, false ),
-    values: flags( PROPOSAL_VALUES, given?.values, true ),
+    values: flags( PROPOSAL_SHOWN, given?.values, true ),
     controls: flags( PROPOSAL_CONTROLS, given?.controls, true ),
     include: typeof given?.include === 'string' ? given.include : 'all',
     priceLevel: PRICE_LEVELS.some( p => p.key === given?.priceLevel ) ? given.priceLevel : 'retail',

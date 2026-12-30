@@ -84,6 +84,7 @@ export const TABS = [
   { key: 'packaging', label: 'Packaging' },
   { key: 'production', label: 'Production' },
   { key: 'pricing', label: 'Pricing' },
+  { key: 'notes', label: 'Notes' },
 ]
 
 export const PRICING_COLUMNS = [
