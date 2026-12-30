@@ -1,6 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+
+import { useSelector } from 'react-redux'
 
 import Divider from '@mui/material/Divider'
 import Stack from '@mui/material/Stack'
@@ -8,6 +10,7 @@ import Typography from '@mui/material/Typography'
 
 import MirrorView from '@/app/(dashboard)/(private)/calculator/MirrorView'
 import { DEFAULT_SETTINGS } from '@/app/(dashboard)/(private)/calculator/mirrorSettings'
+import { resolveEntryMirror, labelForEntry } from '@/app/(dashboard)/(private)/calculator/resolveEntryMirror'
 import ComparisonTable from '@/app/(dashboard)/(private)/calculator/ComparisonTable'
 
 import ReportOptionsPanel from '../ReportOptionsPanel'
@@ -23,11 +26,16 @@ const THUMB_SIZE = 130
 // SnapshotDialog's PNG export, unused here.
 const NO_IMAGE_REF = {current: null}
 
-export default function LightboxReport( {entries, gallery, contours, initialSettings} )
+export default function LightboxReport( {contours, initialSettings} )
 {
+  const kept = useSelector( state => state.visualizerReducer.snapshot )?.gallery
+  const gallery = useMemo( () => (kept ?? []).map( (e, i) => ({...e, id: `g-${i}`}) ), [kept] )
   const [options, setOptions] = useState( null )
 
-  const ready = entries.filter( e => e.mirror )
+  const ready = useMemo(
+    () => gallery.map( e => ({id: e.id, label: labelForEntry( e ), settings: e.settings, mirror: resolveEntryMirror( e, contours )}) ).filter( e => e.mirror ),
+    [gallery, contours]
+  )
 
   return (
     <div className='p-4 flex flex-col gap-3' style={{maxWidth: 900, marginInline: 'auto'}}>

@@ -1,6 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+
+import { useSelector } from 'react-redux'
 
 import Card from '@mui/material/Card'
 import CardContent from '@mui/material/CardContent'
@@ -10,6 +12,7 @@ import Typography from '@mui/material/Typography'
 
 import MirrorView from '@/app/(dashboard)/(private)/calculator/MirrorView'
 import { DEFAULT_SETTINGS } from '@/app/(dashboard)/(private)/calculator/mirrorSettings'
+import { resolveEntryMirror, labelForEntry } from '@/app/(dashboard)/(private)/calculator/resolveEntryMirror'
 
 import ReportOptionsPanel from './ReportOptionsPanel'
 import ReportStatsTable from './ReportStatsTable'
@@ -23,8 +26,13 @@ const PREVIEW_SIZE = 320
 // MirrorView can attach to (and never read back from).
 const NO_IMAGE_REF = {current: null}
 
-export default function WorkingPanelReport( {label, mirror, settings, initialSettings} )
+export default function WorkingPanelReport( {contours, initialSettings} )
 {
+  const current = useSelector( state => state.visualizerReducer.snapshot )?.current
+  const mirror = useMemo( () => current && resolveEntryMirror( current, contours ), [current, contours] )
+  const label = current && labelForEntry( current )
+  const settings = current?.settings
+
   // null until ReportOptionsPanel's first effect fires (restoring
   // persisted choices) - nothing renders as "on" prematurely for a beat.
   const [options, setOptions] = useState( null )

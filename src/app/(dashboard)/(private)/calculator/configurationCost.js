@@ -407,7 +407,7 @@ export function impliedQuantityFromColumn( row, columnKey, targetValue )
 // of the person's own click-to-edit edits on that tab - purely client-
 // side/ephemeral (nothing persisted server-side, unlike a real product's
 // ProductCostOverride, though see MirrorCalculator.jsx for how these now
-// travel with the Visualizer's own lightbox/URL/session state instead).
+// travel with the Visualizer's own lightbox/session state instead).
 // `source` records which column the person actually edited ('quantity',
 // or - Pricing only - 'cogs'/'wholesale'/'retail'), so the UI can show the
 // override styling/tooltip on that one cell specifically (see
