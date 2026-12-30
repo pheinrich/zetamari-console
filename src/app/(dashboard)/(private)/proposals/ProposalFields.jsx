@@ -1,0 +1,91 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+
+import Autocomplete from '@mui/material/Autocomplete'
+import Checkbox from '@mui/material/Checkbox'
+import FormControlLabel from '@mui/material/FormControlLabel'
+import MenuItem from '@mui/material/MenuItem'
+import TextField from '@mui/material/TextField'
+import Typography from '@mui/material/Typography'
+
+import { searchCustomers } from '@/db/actions/channelOrder'
+import { PRICE_LEVELS, PROPOSAL_CONTROLS, PROPOSAL_DIMENSIONS, PROPOSAL_VALUES } from '@/utils/proposals'
+import { INCLUDE_PRESETS } from '../calculator/configurationCost'
+
+// A Proposal's settings, for making one and for editing it: `value` is
+// {title, customer: {id, label} or null, message, config}.
+export default function ProposalFields( {value, onChange} )
+{
+  const {config} = value
+  const [search, setSearch] = useState( '' )
+  const [found, setFound] = useState( [] )
+
+  const set = partial => onChange( {...value, ...partial} )
+  const setConfig = partial => set( {config: {...config, ...partial}} )
+
+  // Search the Address Book as the client box is typed into
+  useEffect( () => {
+    if( search.trim().length < 2 )
+      return setFound( [] )
+
+    const timer = setTimeout( () => searchCustomers( search ).then( setFound, () => setFound( [] ) ), 300 )
+
+    return () => clearTimeout( timer )
+  }, [search] )
+
+  const checkboxes = (group, list) => list.map( ({key, label}) => (
+    <FormControlLabel
+      key={key}
+      label={label}
+      control={<Checkbox size='small' checked={config[group][key]} onChange={e => setConfig( {[group]: {...config[group], [key]: e.target.checked}} )} />}
+    />
+  ) )
+
+  return (
+    <div className='flex flex-col gap-5'>
+      <TextField fullWidth required label='Title' value={value.title} onChange={e => set( {title: e.target.value} )} helperText='The client sees this' />
+      <Autocomplete
+        options={found}
+        value={value.customer}
+        onChange={(e, customer) => set( {customer} )}
+        onInputChange={(e, text, reason) => 'input' === reason && setSearch( text )}
+        filterOptions={x => x}
+        getOptionLabel={o => o.label}
+        getOptionKey={o => o.id}
+        isOptionEqualToValue={(o, v) => o.id === v.id}
+        noOptionsText={search.trim().length < 2 ? 'Type a name, company or email' : 'Nobody found'}
+        renderInput={params => <TextField {...params} label='Client' helperText='From the Address Book, for your records only' />}
+      />
+      <TextField fullWidth multiline minRows={2} label='Message' value={value.message} onChange={e => set( {message: e.target.value} )} helperText='Shown above the pieces' />
+
+      <div className='grid gap-5 sm:grid-cols-3'>
+        <div className='flex flex-col'>
+          <Typography className='font-medium' color='text.primary'>Values shown</Typography>
+          {checkboxes( 'values', PROPOSAL_VALUES )}
+        </div>
+        <div className='flex flex-col'>
+          <Typography className='font-medium' color='text.primary'>Preview controls</Typography>
+          {checkboxes( 'controls', PROPOSAL_CONTROLS )}
+        </div>
+        <div className='flex flex-col'>
+          <Typography className='font-medium' color='text.primary'>Client can change</Typography>
+          {checkboxes( 'dimensions', PROPOSAL_DIMENSIONS )}
+          <Typography variant='caption' color='text.secondary'>Otherwise read-only. Their changes aren&apos;t saved.</Typography>
+        </div>
+      </div>
+
+      <div className='grid gap-5 sm:grid-cols-2'>
+        <TextField select fullWidth label='Weight and price include' value={config.include} onChange={e => setConfig( {include: e.target.value} )}>
+          {INCLUDE_PRESETS.map( p => <MenuItem key={p.key} value={p.key}>{p.label}</MenuItem> )}
+        </TextField>
+        <TextField select fullWidth label='Price' value={config.priceLevel} onChange={e => setConfig( {priceLevel: e.target.value} )}>
+          {PRICE_LEVELS.map( p => <MenuItem key={p.key} value={p.key}>{p.label}</MenuItem> )}
+        </TextField>
+      </div>
+    </div>
+  )
+}
+
+// `value` as the actions take it
+export const fieldsData = ({title, customer, message, config}) => ({title, customerId: customer?.id ?? null, message, config})

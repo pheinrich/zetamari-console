@@ -4,6 +4,7 @@
 const data = [
   { name: 'Home', url: '/', icon: 'ri-home-smile-line', section: 'Tools' },
   { name: 'Visualizer', url: '/calculator', icon: 'ri-ruler-2-line', section: 'Tools', suggested: true },
+  { name: 'Proposals', url: '/proposals', icon: 'ri-share-line', section: 'Tools' },
   { name: 'Pipeline', url: '/pipeline', icon: 'ri-layout-grid-line', section: 'Tools', suggested: true },
   { name: 'Address Book', url: '/customers', icon: 'ri-contacts-book-line', section: 'Tools', suggested: true },
   { name: 'New Contact', url: '/customers/new', icon: 'ri-add-line', section: 'Tools' },

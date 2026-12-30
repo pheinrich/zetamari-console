@@ -63,6 +63,9 @@ const VerticalMenu = ({ scrollMenu }) => {
           <MenuItem href='/calculator' icon={<i className='ri-ruler-2-line' />}>
             visualizer
           </MenuItem>
+          <MenuItem href='/proposals' icon={<i className='ri-share-line' />}>
+            proposals
+          </MenuItem>
           <MenuItem href='/pipeline' icon={<i className='ri-layout-grid-line' />}>
             pipeline
           </MenuItem>

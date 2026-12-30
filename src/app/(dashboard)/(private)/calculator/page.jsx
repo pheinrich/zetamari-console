@@ -1,4 +1,5 @@
 import { readContours } from '@/db/actions/contour'
+import { readProposalEntries } from '@/db/actions/proposal'
 import { readProducts, readWoodenBaseProducts } from '@/db/actions/product'
 import { readShapeTypes } from '@/db/actions/shapeType'
 import { readSettings, readCostFactors } from '@/db/actions/settings'
@@ -13,6 +14,8 @@ import MirrorCalculator from './MirrorCalculator'
 // productId rather than by contour ids + an editable label), the
 // single-panel /calculator?productId=N (e.g. a product's "Open in
 // Visualizer" button), and the short-lived multi-panel /calculator?panels=.
+// ?proposal=N opens a Proposal's pieces in the lightbox, to save back to it;
+// once edited, the URL has them as well, in ?gallery=, which then wins.
 // None of these tie the working panel to a product in an ongoing way -
 // the Visualizer is exploratory local state; "Copy From..." (in the
 // working panel's header) only ever copies a product's values in once,
@@ -46,16 +49,24 @@ export default async function CalculatorPage( {searchParams} )
   // product-costing system reads, fetched once here (server-side, like
   // everything else on this page) rather than per-render in the client
   // component below.
-  const [contours, substrateProducts, products, shapeTypes, settings, costFactors] = await Promise.all([
+  const [contours, substrateProducts, products, shapeTypes, settings, costFactors, proposal] = await Promise.all([
     readContours(),
     readWoodenBaseProducts(),
     readProducts(),
     readShapeTypes(),
     readSettings(),
     readCostFactors(),
+    /^\d+$/.test( params?.proposal ?? '' ) ? readProposalEntries( params.proposal ) : null,
   ])
 
   const initialState = decodeInitialState( params, contours, substrateProducts )
+  const openProposal = proposal && !params.current
+
+  if( openProposal )
+  {
+    initialState.current = proposal.entries[0]
+    initialState.gallery = proposal.entries
+  }
 
   // Whether this request actually named a shape (current/productId/panels)
   // versus landing here bare - e.g. the sidebar/nav "visualizer" link,
@@ -63,7 +74,7 @@ export default async function CalculatorPage( {searchParams} )
   // through so MirrorCalculator knows an explicit link should always win
   // over the Redux snapshot's `current` - see visualizer.js and
   // MirrorCalculator's `fromExplicitLink` handling.
-  const fromExplicitLink = Boolean( params?.current || params?.productId || params?.panels )
+  const fromExplicitLink = Boolean( params?.current || params?.productId || params?.panels || openProposal )
 
   // Whether this request's format is actually *capable* of specifying a
   // gallery. The legacy ?productId= link (e.g. a product's "Open in
@@ -76,7 +87,7 @@ export default async function CalculatorPage( {searchParams} )
   // only current/panels (both of which can genuinely carry gallery data)
   // count as an explicit gallery; productId-only falls back to the Redux
   // snapshot's gallery/pinned instead, same as a bare nav link would.
-  const galleryFromExplicitLink = Boolean( params?.current || params?.panels )
+  const galleryFromExplicitLink = Boolean( params?.current || params?.panels || openProposal )
 
   return (
 
@@ -88,7 +99,7 @@ export default async function CalculatorPage( {searchParams} )
     // real navigations change `params`, so this key doesn't cause remounts
     // from the calculator's own updates.
     <MirrorCalculator
-      key={params?.current ?? params?.gallery ?? params?.productId ?? params?.panels ?? 'blank'}
+      key={openProposal ? `proposal-${proposal.id}` : params?.current ?? params?.gallery ?? params?.productId ?? params?.panels ?? 'blank'}
       initialState={initialState}
       contours={contours}
       substrateProducts={substrateProducts}
@@ -98,6 +109,7 @@ export default async function CalculatorPage( {searchParams} )
       costFactors={costFactors}
       fromExplicitLink={fromExplicitLink}
       galleryFromExplicitLink={galleryFromExplicitLink}
+      proposal={proposal && {id: proposal.id, title: proposal.title}}
     />
   )
 }
