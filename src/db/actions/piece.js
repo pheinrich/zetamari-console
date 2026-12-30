@@ -6,6 +6,7 @@ import { Op } from 'sequelize'
 
 import Person from '@/db/models/Person'
 import GroutingDay from '@/db/models/GroutingDay'
+import LiveClassAttendee from '@/db/models/LiveClassAttendee'
 import Order from '@/db/models/Order'
 import Piece from '@/db/models/Piece'
 import PiecePhaseChange from '@/db/models/PiecePhaseChange'
@@ -17,7 +18,7 @@ import ProductCostOverride from '@/db/models/ProductCostOverride'
 import sequelize from '@/db/sequelize'
 import { auth } from '@/libs/auth'
 import { COSTING_INCLUDE } from '@/db/costingInclude'
-import { getPhaseSequence, getPieceDurationHours, skipsGlass } from '@/libs/pieceScheduling'
+import { getPhaseSequence, getPieceDurationHours, isSubstrate, skipsGlass } from '@/libs/pieceScheduling'
 import { pickedPieceIds } from '@/libs/shipments'
 import { adjustStock } from '@/libs/stock'
 import { markOrdersScheduleStale } from '@/db/actions/scheduling'
@@ -54,7 +55,7 @@ function orderStatus( order, orderPieces, productsById )
 // Each piece's flattened Order carries a computed `status` (see
 // orderStatus() above), mirroring order.js's withAtRisk() pattern, and
 // its ship date (utils/shipDate.js - the Promised Date, else 3 business
-// days after the order).
+// days after the order). `forClass` marks a class seat's substrate.
 export async function readPiecesForProduction()
 {
   const session = await auth()
@@ -110,11 +111,17 @@ export async function readPiecesForProduction()
     }
   }
 
+  // By Order, not by the seat's substrate, which the Order's product can be
+  // changed from (to a special, say)
+  const seats = await LiveClassAttendee.findAll( {where: {orderId: {[Op.ne]: null}}, attributes: ['orderId', 'substrateId']} )
+  const substrateByOrderId = new Map( seats.map( s => [s.orderId, s.substrateId] ) )
+
   return piecesJson.filter( p => !picked.has( p.id ) ).map( p => {
     const ship = orderShipDate( p.Order )
 
     return {
       ...p,
+      forClass: substrateByOrderId.has( p.orderId ) && (isSubstrate( p.Product ) || substrateByOrderId.get( p.orderId ) === p.productId),
       Order: {...p.Order, status: orderStatus( p.Order, piecesByOrderId[p.orderId], productsById ), shipDate: ship.date, shipDateOrigin: ship.origin},
     }
   } )

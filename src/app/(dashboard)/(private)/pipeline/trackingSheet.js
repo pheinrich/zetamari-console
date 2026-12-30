@@ -34,6 +34,19 @@ export const SHEETS = {
   },
 }
 
+// Whether a sheet has the substrates students make their pieces on in
+// classes. The Gluing sheet never does, as they're bare frames.
+export const STUDENTS = {none: 'No Students', only: 'Students Only', all: 'All'}
+
+export const studentsOn = ({sheet, students}) => 'Gluing' === sheet ? 'none' : STUDENTS[students] ? students : 'all'
+
+export function forStudents( pieces, plan )
+{
+  const students = studentsOn( plan )
+
+  return 'all' === students ? pieces : pieces.filter( p => p.forClass === ('only' === students) )
+}
+
 // The rows of a phase's sheet: each with `pieces`, those not yet through
 // the phase (in it, or not there yet), soonest due first and an Order's
 // together, and `due`, the soonest date among them.
