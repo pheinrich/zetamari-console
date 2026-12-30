@@ -9,6 +9,7 @@ import Typography from '@mui/material/Typography'
 import MirrorToolbar from '@/app/(dashboard)/(private)/calculator/MirrorToolbar'
 import MirrorView from '@/app/(dashboard)/(private)/calculator/MirrorView'
 import ParamsPanel from '@/app/(dashboard)/(private)/calculator/ParamsPanel'
+import RichText from '@components/RichText'
 import FooterContent from '@components/layout/vertical/FooterContent'
 import { recordProposalView, resizeProposalPiece } from '@/db/actions/proposalClient'
 import ClientLogo from './ClientLogo'
@@ -151,6 +152,12 @@ export default function ProposalView( {token, shareRef, proposal} )
                     </div>
                   ) )}
                 </dl>
+              )}
+              {piece.notes && (
+                <div>
+                  <Typography variant='body2' color='text.secondary' className='mbe-1'>Notes</Typography>
+                  <RichText doc={piece.notes} />
+                </div>
               )}
             </div>
           </div>

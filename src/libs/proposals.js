@@ -10,6 +10,7 @@ import Proposal, { ProposalEvent } from '@/db/models/Proposal'
 import Settings from '@/db/models/Settings'
 import { constrainedHeight, constrainedWidth } from '@/utils/constrainedShape'
 import { PROPOSAL_VALUES, proposalConfig } from '@/utils/proposals'
+import { cleanRichText, richTextLength } from '@/utils/richText'
 
 // Proposals: Visualizer lightboxes shared with clients by a link (see
 // CONTEXT.md). What a client's browser gets is made here, by
@@ -23,6 +24,7 @@ import { PROPOSAL_VALUES, proposalConfig } from '@/utils/proposals'
 // do, only when someone updates it.
 
 export const MAX_PIECES = 60
+const MAX_NOTES = 10_000   // characters
 const MAX_SIZE = 110   // inches: what the preview can show
 
 export const newToken = () => randomBytes( 18 ).toString( 'base64url' )
@@ -55,7 +57,18 @@ export function proposalEntries( gallery )
     include: e.include,
     pricingOverrides: isMap( e.pricingOverrides ),
     weightOverrides: isMap( e.weightOverrides ),
+    notes: notesOf( e ),
   }) )
+}
+
+function notesOf( entry )
+{
+  const notes = cleanRichText( entry.notes )
+
+  if( richTextLength( notes ) > MAX_NOTES )
+    throw new Error( `The notes for "${labelForEntry( entry )}" are too long: up to ${MAX_NOTES.toLocaleString( 'en-US' )} characters` )
+
+  return notes
 }
 
 // What the entries' figures are made from, as it is now
@@ -123,6 +136,7 @@ function publicPiece( entry, costs, config )
     settings: {showBack, showDims, showGlass, zoom},
     mirror: drawing( mirror ),
     values: valuesOf( entry, mirror, costs, config ),
+    notes: config.values.notes ? entry.notes ?? null : null,
   }
 }
 

@@ -32,7 +32,7 @@ import { setVisualizerSnapshot } from '@/redux-store/slices/visualizer'
 
 import { DEFAULT_SETTINGS } from './mirrorSettings'
 import { resolveSubstrateInfo } from './resolveSubstrateInfo'
-import { encodeEntry, encodeEntryList, encodeFlagSet } from './urlCodec'
+import { encodeEntry, encodeEntryList, encodeFlagSet, encodeHiddenTabs } from './urlCodec'
 import { TABS, PRICING_COLUMNS, presetInclude } from './configurationCost'
 import CopyFromMenu from './CopyFromMenu'
 import NewShapeMenu from './NewShapeMenu'
@@ -42,6 +42,7 @@ import MirrorView from './MirrorView'
 import MirrorToolbar from './MirrorToolbar'
 import StatsSummary from './StatsSummary'
 import LightboxBar from './LightboxBar'
+import { restoreNotes } from './restoreNotes'
 import CreateProposalDialog from './CreateProposalDialog'
 import ViewSettingsDialog from './ViewSettingsDialog'
 import { useConfirm } from '@/contexts/confirmContext'
@@ -96,17 +97,22 @@ function reportHref( pathname, params )
 // (bare nav *or* a bare ?productId= link) - see page.jsx for exactly which
 // link formats set each flag.
 //
-// `proposal` ({id, title}) is the Proposal whose pieces the lightbox was
-// opened with (?proposal=), which it can then be saved back to.
-export default function MirrorCalculator( {initialState, contours, substrateProducts, products, shapeTypes, shopSettings, costFactors, fromExplicitLink, galleryFromExplicitLink, proposal = null} )
+// `proposal` ({id, title, entries}) is the Proposal whose pieces the lightbox
+// was opened with (?proposal=), which it can then be saved back to.
+// `selectFirst` when it's just been opened, as its first piece is showing.
+export default function MirrorCalculator( {initialState, contours, substrateProducts, products, shapeTypes, shopSettings, costFactors, fromExplicitLink, galleryFromExplicitLink, proposal = null, selectFirst = false} )
 {
   const dispatch = useDispatch()
   const confirm = useConfirm()
   const storedSnapshot = useSelector( state => state.visualizerReducer.snapshot )
 
-  const startState = {
+  const [startPieces] = useState( () => restoreNotes( {
     current: (fromExplicitLink || !storedSnapshot) ? initialState.current : storedSnapshot.current,
     gallery: (galleryFromExplicitLink || !storedSnapshot) ? initialState.gallery : storedSnapshot.gallery,
+  }, storedSnapshot, proposal?.entries ) )
+
+  const startState = {
+    ...startPieces,
     pinned: (galleryFromExplicitLink || !storedSnapshot) ? initialState.pinned : storedSnapshot.pinned,
     tabVisible: (galleryFromExplicitLink || !storedSnapshot) ? initialState.tabVisible : storedSnapshot.tabVisible,
     pricingColumnVisible: (galleryFromExplicitLink || !storedSnapshot) ? initialState.pricingColumnVisible : storedSnapshot.pricingColumnVisible,
@@ -138,9 +144,15 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
   const [pricingOverrides, setPricingOverridesState] = useState( () => startState.current.pricingOverrides ?? {} )
   const [weightOverrides, setWeightOverridesState] = useState( () => startState.current.weightOverrides ?? {} )
 
+  // What's said about the piece on a Proposal (rich text, see utils/
+  // richText.js). `notesKey` changes when the Notes tab is to show another
+  // text than the one being typed.
+  const [notes, setNotesState] = useState( startState.current.notes ?? null )
+  const [notesKey, setNotesKey] = useState( 0 )
+
   const [gallery, setGallery] = useState( () => startState.gallery.map( (e, i) => ({...e, id: `g-${i}`}) ) )
   const nextGalleryIdRef = useRef( startState.gallery.length )
-  const [selectedId, setSelectedId] = useState( null )
+  const [selectedId, setSelectedId] = useState( selectFirst ? 'g-0' : null )
 
   const router = useRouter()
   const [creatingProposal, setCreatingProposal] = useState( false )
@@ -158,7 +170,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
   // not per-shape, so (per the 2026-08-19 revision) they persist alongside
   // `pinned` rather than inside every lightbox entry - see the sync effect
   // below and urlCodec's encodeFlagSet/decodeFlagSet.
-  const [tabVisible, setTabVisible] = useState( () => startState.tabVisible ?? Object.fromEntries( TABS.map( t => [t.key, true] ) ) )
+  const [tabVisible, setTabVisible] = useState( () => ({...Object.fromEntries( TABS.map( t => [t.key, true] ) ), ...startState.tabVisible}) )
 
   const [pricingColumnVisible, setPricingColumnVisible] = useState(
     () => startState.pricingColumnVisible ?? {cogs: true, wholesale: true, retail: true}
@@ -198,6 +210,20 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
     setLabel( next )
     if( selectedId )
       updateSelectedEntry( {label: next} )
+  }
+
+  // Like the overrides, a piece's own: never kept by pinning
+  function handleNotesChange( next )
+  {
+    setNotesState( next )
+    if( selectedId )
+      updateSelectedEntry( {notes: next} )
+  }
+
+  function showNotes( next )
+  {
+    setNotesState( next ?? null )
+    setNotesKey( key => key + 1 )
   }
 
   // Settings/zoom edits also live-update the selected entry - unless
@@ -309,6 +335,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
 
     setPricingOverridesState( entry.pricingOverrides ?? {} )
     setWeightOverridesState( entry.weightOverrides ?? {} )
+    showNotes( entry.notes )
     setSelectedId( entry.id )
   }
 
@@ -381,6 +408,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
     setInclude( presetInclude( 'all' ) )
     setPricingOverridesState( {} )
     setWeightOverridesState( {} )
+    showNotes( null )
   }
 
   // NewShapeMenu's "New" dropdown - `shapeType` is a basic ShapeType row
@@ -434,6 +462,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
     setInclude( presetInclude( 'all' ) )
     setPricingOverridesState( {} )
     setWeightOverridesState( {} )
+    showNotes( null )
   }
 
   function handleAddToLightbox()
@@ -456,6 +485,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
       include,
       pricingOverrides,
       weightOverrides,
+      notes,
     }
 
     setGallery( prev => [...prev, entry] )
@@ -570,7 +600,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
     function sync()
     {
       const url = new URL( window.location.href )
-      const current = {...substrateInfo, label, settings, preset, include, pricingOverrides, weightOverrides}
+      const current = {...substrateInfo, label, settings, preset, include, pricingOverrides, weightOverrides, notes}
 
       url.searchParams.delete( 'productId' )
       url.searchParams.delete( 'panels' )
@@ -588,7 +618,8 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
       else
         url.searchParams.delete( 'pinned' )
 
-      url.searchParams.set( 'tabVisible', encodeFlagSet( tabVisible, TAB_KEYS ) )
+      url.searchParams.delete( 'tabVisible' )
+      url.searchParams.set( 'tabsHidden', encodeHiddenTabs( tabVisible ) )
       url.searchParams.set( 'pricingColumns', encodeFlagSet( pricingColumnVisible, PRICING_COLUMN_KEYS ) )
 
       window.history.replaceState( null, '', url.toString() )
@@ -611,7 +642,7 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
 
     return () => clearTimeout( timeoutId )
   }, [
-    substrateInfo, label, settings, preset, include, pricingOverrides, weightOverrides,
+    substrateInfo, label, settings, preset, include, pricingOverrides, weightOverrides, notes,
     gallery, pinned, tabVisible, pricingColumnVisible, dispatch,
   ] )
 
@@ -744,6 +775,10 @@ export default function MirrorCalculator( {initialState, contours, substrateProd
                   weightOverrides={weightOverrides}
                   onWeightOverrideCommit={handleWeightOverrideCommit}
                   onWeightOverrideRevert={handleWeightOverrideRevert}
+                  notes={notes}
+                  notesKey={notesKey}
+                  onNotesChange={handleNotesChange}
+                  inLightbox={Boolean( selectedId )}
                 />
               </Stack>
             </Stack>
