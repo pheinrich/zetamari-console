@@ -1,4 +1,5 @@
-import ChannelOrder from '@/db/models/ChannelOrder'
+import ChannelOrder, { ChannelOrderOrder } from '@/db/models/ChannelOrder'
+import ChannelOrderLine from '@/db/models/ChannelOrderLine'
 import QuickBooksDoc from '@/db/models/QuickBooksDoc'
 import sequelize from '@/db/sequelize'
 import { qboEnvironment, qboQuery } from '@/libs/quickbooks'
@@ -25,14 +26,14 @@ export function qboDocUrl( type, id )
 // Estimates whose invoice isn't known yet
 const isUninvoiced = docs => docs.some( d => d.type === 'Estimate' ) && !docs.some( d => d.type === 'Invoice' )
 
-// A sale's documents for display -> {docs: [{id, type, docNumber, url}],
-// canCheck}, canCheck when an invoice could still turn up.
+// A sale's documents for display -> {docs: [{id, type, docNumber, url,
+// linkedByHand, canUnlink}], canCheck}, canCheck when an invoice could still turn up.
 export function qboDocsView( docs )
 {
   return {
     docs: [...docs]
       .sort( ( a, b ) => TYPE_ORDER.indexOf( a.type ) - TYPE_ORDER.indexOf( b.type ) || a.id - b.id )
-      .map( d => ({id: d.id, type: d.type, docNumber: d.docNumber ?? d.qboId, url: qboDocUrl( d.type, d.qboId )}) ),
+      .map( d => ({id: d.id, type: d.type, docNumber: d.docNumber ?? d.qboId, url: qboDocUrl( d.type, d.qboId ), linkedByHand: d.linkedByHand, canUnlink: true}) ),
     canCheck: isUninvoiced( docs ),
   }
 }
@@ -61,7 +62,7 @@ export async function linkInvoicesOfEstimates( channelOrderIds = null )
   for( const estimate of estimates )
     for( const id of invoiceIds.get( estimate.qboId ) ?? [] )
       if( invoices.has( id ) )
-        found.push( {channelOrderId: estimate.channelOrderId, type: 'Invoice', qboId: id, docNumber: invoices.get( id ).DocNumber ?? null} )
+        found.push( {channelOrderId: estimate.channelOrderId, type: 'Invoice', qboId: id, docNumber: invoices.get( id ).DocNumber ?? null, linkedByHand: estimate.linkedByHand} )
 
   // The button and the daily check may find the same one at once
   if( found.length )
@@ -72,17 +73,22 @@ export async function linkInvoicesOfEstimates( channelOrderIds = null )
 
 const DOC_NAMES = {SalesReceipt: 'Sales Receipt', Invoice: 'Invoice', Estimate: 'Estimate', Payment: 'payment'}
 
-// Forgets one of a sale's documents (a QuickBooksDoc's id) once it's been
+// Forgets one of a sale's documents (a QuickBooksDoc's id). One linked by
+// hand (or found from an estimate that was) just goes: see forgetLinked().
+// One the console started goes only once it's been
 // deleted or voided in QuickBooks, so another can be started. Throws when
 // it's still there, or QuickBooks can't say. An invoice's payment must be
 // gone as well: a new invoice would record it a second time.
-// -> {type, docNumber}
+// -> {type, docNumber, orderId}
 export async function unlinkQboDoc( id )
 {
-  const doc = await QuickBooksDoc.findByPk( id, {include: [{model: ChannelOrder, attributes: ['id', 'qboPaymentId']}]} )
+  const doc = await QuickBooksDoc.findByPk( id, {include: [{model: ChannelOrder, attributes: ['id', 'channel', 'qboPaymentId']}]} )
 
   if( !doc )
     throw new Error( 'It\'s already unlinked' )
+
+  if( doc.linkedByHand )
+    return {type: doc.type, docNumber: doc.docNumber ?? doc.qboId, orderId: await forgetLinked( doc )}
 
   const name = `${DOC_NAMES[doc.type]} ${doc.docNumber ?? doc.qboId}`
 
@@ -102,6 +108,32 @@ export async function unlinkQboDoc( id )
   } )
 
   return {type: doc.type, docNumber: doc.docNumber ?? doc.qboId}
+}
+
+// Unlinks a document linked by hand. A direct sale left with none goes with
+// it, so that the next is made from the Order's lines as they are by then
+// -> its Order's id, or null when no sale went.
+async function forgetLinked( doc )
+{
+  return sequelize.transaction( async transaction => {
+    const {channelOrderId} = doc
+
+    await doc.destroy( {transaction} )
+
+    if( doc.ChannelOrder.channel !== 'direct' || doc.ChannelOrder.qboPaymentId || await QuickBooksDoc.count( {where: {channelOrderId}, transaction} ) )
+      return null
+
+    const link = await ChannelOrderOrder.findOne( {where: {channelOrderId}, transaction} )
+
+    if( !link )
+      return null
+
+    await ChannelOrderOrder.destroy( {where: {channelOrderId}, transaction} )
+    await ChannelOrderLine.destroy( {where: {channelOrderId}, transaction} )
+    await ChannelOrder.destroy( {where: {id: channelOrderId}, transaction} )
+
+    return link.orderId
+  } )
 }
 
 // Whether QuickBooks still has it, and not voided (which leaves it there,

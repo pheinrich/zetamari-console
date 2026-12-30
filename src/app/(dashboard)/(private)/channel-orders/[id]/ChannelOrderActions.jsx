@@ -14,7 +14,8 @@ import { announceNavCountsChanged } from '@/hooks/useNavCounts'
 
 import { channelLabel } from '../channelOrderFormat'
 import AcceptDialog, { announceQbo } from './AcceptDialog'
-import { CheckQuickBooksButton, QBO_LABELS, QboDocLinks } from './QboDocButtons'
+import { QBO_LABELS } from './QboDocButtons'
+import QuickBooksMenu from './QuickBooksMenu'
 
 export default function ChannelOrderActions( {order} )
 {
@@ -98,6 +99,20 @@ export default function ChannelOrderActions( {order} )
     } )
   }
 
+  // Accepting offers to start its document, so there's no Start until then
+  const quickBooks = (
+    <QuickBooksMenu
+      disabled={isPending}
+      check={order.qbo.canCheck ? () => checkChannelOrderQbo( order.id ) : null}
+      sales={[{
+        key: order.id,
+        docs: order.qbo.docs,
+        target: order.qbo.becomes && {channelOrderId: order.id},
+        start: order.status === 'accepted' && order.qbo.becomes && !order.qbo.docs.length ? {type: order.qbo.becomes, run: startQboDoc} : null,
+      }]}
+    />
+  )
+
   if( order.status === 'new' )
     return (
       <div className='flex flex-wrap gap-4'>
@@ -113,7 +128,7 @@ export default function ChannelOrderActions( {order} )
         <Button variant='outlined' color='secondary' disabled={isPending} onClick={() => setStatus( 'dismissed' )} startIcon={<i className='ri-archive-line' />}>
           Dismiss
         </Button>
-        <QboDocLinks qbo={order.qbo} />
+        {quickBooks}
       </div>
     )
 
@@ -137,12 +152,7 @@ export default function ChannelOrderActions( {order} )
             Class #{id}
           </Button>
         ) )}
-        {order.qbo.docs.length ? <QboDocLinks qbo={order.qbo} /> : order.qbo.becomes && (
-          <Button variant='outlined' disabled={isPending} onClick={startQboDoc} startIcon={<i className='ri-book-2-line' />}>
-            Start QuickBooks {QBO_LABELS[order.qbo.becomes]}
-          </Button>
-        )}
-        {order.qbo.canCheck && <CheckQuickBooksButton check={() => checkChannelOrderQbo( order.id )} />}
+        {quickBooks}
         {order.channel !== 'direct' && (
           <Button variant='outlined' color='secondary' disabled={isPending} onClick={unaccept} startIcon={<i className='ri-arrow-go-back-line' />}>
             Unaccept

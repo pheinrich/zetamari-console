@@ -7,7 +7,8 @@ import ChannelOrder from '@/db/models/ChannelOrder'
 // 'SalesReceipt', 'Invoice' or 'Estimate', `qboId` its QuickBooks id and
 // `docNumber` the number people know it by. A sale can have several: an
 // estimate and the invoice made from it (libs/quickbooksDocs.js), or a
-// sale entered as two.
+// sale entered as two. `linkedByHand`: made in QuickBooks and linked here
+// by its number (libs/quickbooksLinks.js), not started by the console.
 const QuickBooksDoc = sequelize.define(
   'QuickBooksDoc',
   {
@@ -16,6 +17,7 @@ const QuickBooksDoc = sequelize.define(
     type: { type: DataTypes.STRING( 16 ), allowNull: false },
     qboId: { type: DataTypes.STRING( 32 ), allowNull: false },
     docNumber: { type: DataTypes.STRING( 32 ) },
+    linkedByHand: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
   },
   {
     tableName: 'QuickBooksDocs',
