@@ -207,20 +207,20 @@ export function resizedPiece( proposal, pieceId, size )
 const SAME_VISIT_MINUTES = 30
 const MAX_VIEWS_PER_DAY = 500   // a link can be anywhere: don't let it fill the database
 
-// Records that a client opened it, once per visit. `ref` is the tag of the
-// share whose link they followed.
+// Records that a client opened it, once per visit to each share's link.
+// `ref` is the tag of the share whose link they followed.
 export async function recordView( proposal, {ref, visitor, userAgent} )
 {
   const id = /^[\w-]{8,36}$/.test( visitor ?? '' ) ? visitor : null
   const since = minutes => new Date( Date.now() - minutes * 60_000 )
-  const recent = (await ProposalEvent.findAll( {where: {proposalId: proposal.id, type: 'view'}, attributes: ['at', 'visitor'], order: [['id', 'DESC']], limit: MAX_VIEWS_PER_DAY, raw: true} )).filter( e => e.at > since( 24 * 60 ) )
+  const recent = (await ProposalEvent.findAll( {where: {proposalId: proposal.id, type: 'view'}, attributes: ['at', 'visitor', 'ref'], order: [['id', 'DESC']], limit: MAX_VIEWS_PER_DAY, raw: true} )).filter( e => e.at > since( 24 * 60 ) )
 
-  if( recent.length >= MAX_VIEWS_PER_DAY || (id && recent.some( e => e.visitor === id && e.at > since( SAME_VISIT_MINUTES ) )) )
+  const shared = isRef( ref ) && await ProposalEvent.count( {where: {proposalId: proposal.id, type: 'share', ref}} ) ? ref : null
+
+  if( recent.length >= MAX_VIEWS_PER_DAY || (id && recent.some( e => e.visitor === id && e.ref === shared && e.at > since( SAME_VISIT_MINUTES ) )) )
     return false
 
-  const share = isRef( ref ) ? await ProposalEvent.count( {where: {proposalId: proposal.id, type: 'share', ref}} ) : 0
-
-  await ProposalEvent.create( {proposalId: proposal.id, type: 'view', ref: share ? ref : null, visitor: id, device: deviceOf( userAgent )} )
+  await ProposalEvent.create( {proposalId: proposal.id, type: 'view', ref: shared, visitor: id, device: deviceOf( userAgent )} )
 
   return true
 }
