@@ -111,7 +111,7 @@ export default function CustomersListTable( {customerData} )
         header: 'Customer',
         cell: ({ row }) => (
           <div className='flex items-center gap-4'>
-            <CustomAvatar skin='light' color='primary' size={38}>
+            <CustomAvatar skin='light' color='primary' size={38} src={row.original.thumbnailUrl ?? undefined}>
               <i className='ri-user-line text-lg' />
             </CustomAvatar>
             <div className='flex flex-col'>

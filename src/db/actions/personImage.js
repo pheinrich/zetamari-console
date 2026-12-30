@@ -5,7 +5,7 @@ import { unauthorized } from 'next/navigation'
 import PersonImage from '@/db/models/PersonImage'
 import sequelize from '@/db/sequelize'
 import { auth } from '@/libs/auth'
-import { addImages, imagesOf, prepareUploads, removeImage } from '@/libs/personImages'
+import { addImages, clearThumbnail, imagesOf, makeThumbnail, prepareUploads, removeImage } from '@/libs/personImages'
 
 // Pictures attached to contacts - see libs/personImages.js.
 
@@ -77,4 +77,29 @@ export async function deletePersonImage( id )
   {
     return {error: `Couldn't delete the image, so it's still attached: ${error.message}`}
   }
+}
+
+// `square`: {left, top, size}, as makeThumbnail() takes it
+export async function setPersonThumbnail( imageId, square )
+{
+  await requireSession()
+
+  try
+  {
+    await makeThumbnail( imageId, square )
+
+    return {success: true}
+  }
+  catch( error )
+  {
+    return {error: error.message}
+  }
+}
+
+export async function removePersonThumbnail( personId )
+{
+  await requireSession()
+  await clearThumbnail( personId )
+
+  return {success: true}
 }
