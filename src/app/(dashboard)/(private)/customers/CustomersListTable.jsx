@@ -8,10 +8,8 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'react-toastify'
 
 import Card from '@mui/material/Card'
-import CardHeader from '@mui/material/CardHeader'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
-import Divider from '@mui/material/Divider'
 import IconButton from '@mui/material/IconButton'
 import TablePagination from '@mui/material/TablePagination'
 import Typography from '@mui/material/Typography'
@@ -43,7 +41,7 @@ const DEFAULT_VIEW = {
   sorting: [],
   pagination: {pageIndex: 0, pageSize: 10},
   globalFilter: '',
-  filters: {type: '', marketing: '', orders: 'some', classes: ''},
+  filters: {hasOrdered: 'yes'},
 }
 
 // The 'name' column is the one meaningfully free-text searched - rank
@@ -205,20 +203,17 @@ export default function CustomersListTable( {customerData} )
 
   return (
     <Card>
-      <CardHeader title='Filters' className='pbe-4' />
-      <CustomerTableFilters
-        filters={view.filters}
-        onFiltersChange={filters => updateView( {filters} )}
-      />
-      <Divider />
       <div className='flex justify-between flex-col items-start sm:flex-row sm:items-center gap-y-4 p-5'>
-        <SearchField
-          debounce={500}
-          value={view.globalFilter ?? ''}
-          onChange={value => updateView( {globalFilter: value} )}
-          placeholder='Search Customers'
-          className='max-sm:is-full'
-        />
+        <div className='flex items-center gap-4 max-sm:is-full'>
+          <SearchField
+            debounce={500}
+            value={view.globalFilter ?? ''}
+            onChange={value => updateView( {globalFilter: value} )}
+            placeholder='Search Customers'
+            className='max-sm:flex-1'
+          />
+          <CustomerTableFilters filters={view.filters} onFiltersChange={filters => updateView( {filters} )} />
+        </div>
         <Button
           variant='contained'
           component={Link}
