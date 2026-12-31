@@ -99,6 +99,11 @@ export default async function ChannelOrderPage( {params} )
               )}
             </Field>
             <Field label='Ship via'>{order.shippingMethod}</Field>
+            {order.channelStatus && (
+              <Field label={`At ${channelLabel( order.channel )}`}>
+                {order.channelStatus}{order.channelShippedOn ? ` ${shipDateText( order.channelShippedOn )}` : order.channelShipDate ? `, due ${shipDateText( order.channelShipDate )}` : ''}
+              </Field>
+            )}
             <Field label='Payment'>{order.paymentType}</Field>
             <Field label='Received'>{dateTime( order.createdAt )}</Field>
             {/* Plum Bottom's notes are the gallery's whole hand-written message - keep its line breaks. */}

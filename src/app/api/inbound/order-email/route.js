@@ -1,7 +1,9 @@
 import { createHash, timingSafeEqual } from 'crypto'
 
-import { NextResponse } from 'next/server'
+import { after, NextResponse } from 'next/server'
 
+import ChannelOrder from '@/db/models/ChannelOrder'
+import { syncArtfulHome } from '@/libs/channelOrders/artfulhomeSync'
 import { ingestRawEmail } from '@/libs/channelOrders/ingest'
 import { readSnsEnvelope } from '@/libs/channelOrders/sns'
 
@@ -28,6 +30,7 @@ import { readSnsEnvelope } from '@/libs/channelOrders/sns'
 // non-2xx would only make the sender retry an email that will fail the
 // same way.
 export const runtime = 'nodejs'
+export const maxDuration = 120
 
 export async function POST( request )
 {
@@ -72,6 +75,16 @@ export async function POST( request )
     return NextResponse.json( {error: 'No raw email in request body'}, {status: 400} )
 
   const result = await ingestRawEmail( raw )
+
+  // What Artful Home's email leaves out, looked up once the sender has its
+  // answer: SNS gives up on a slow one and sends the email again
+  if( result.channel === 'artfulhome' && result.channelOrderId )
+    after( async () => {
+      const order = await ChannelOrder.findByPk( result.channelOrderId, {attributes: ['externalOrderId']} )
+
+      if( order )
+        await syncArtfulHome( order.externalOrderId )
+    } )
 
   return NextResponse.json( result )
 }

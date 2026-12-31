@@ -27,6 +27,10 @@ const Order = sequelize.define(
     promisedDateOrigin: { type: DataTypes.ENUM( 'explicit', 'computed' ) },
     projectedCompletionDate: { type: DataTypes.DATEONLY },
 
+    // The promised date before the Artful Home sync changed it, until
+    // someone has seen that it did (libs/channelOrders/artfulhomeSync.js)
+    promisedDateWas: { type: DataTypes.DATEONLY },
+
     // Nullable - see CONTEXT.md's Grouting Day entry and docs/adr/0006.
     // No longer auto-assigned (docs/adr/0008) - kept so existing history
     // and the Orders/Production UI columns that read it still work.
