@@ -45,6 +45,13 @@ const ChannelOrder = sequelize.define(
     total: { type: DataTypes.DECIMAL( 10, 2 ) },
     notes: { type: DataTypes.TEXT },
 
+    // Where it stands at the channel, for one the console checks
+    // (libs/channelOrders/artfulhomeSync.js): 'committed', 'shipped', ...,
+    // the date it's due to ship and the date it did.
+    channelStatus: { type: DataTypes.STRING( 32 ) },
+    channelShipDate: { type: DataTypes.DATEONLY },
+    channelShippedOn: { type: DataTypes.DATEONLY },
+
     customerId: { type: DataTypes.INTEGER, allowNull: true, references: { model: Person, key: 'id' } },
 
     // The QuickBooks customer its document was made for, and the payment

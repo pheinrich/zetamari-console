@@ -132,7 +132,9 @@ export async function createQboDoc( channelOrderId, {dryRun = false} = {} )
   const ownAddress = person.Address ? {...person.Address.toJSON(), name: personName( person ) ?? customerDisplayName( person )} : null
   const shipAddress = shipTo ?? ownAddress
   const classes = order.Lines.some( isClassSeatLine )
-  const washington = inWashington( [shipTo, ownAddress], classes )
+
+  // Artful Home resells: the sale is to it, wherever its customer is
+  const washington = inWashington( order.channel === 'artfulhome' ? [ownAddress] : [shipTo, ownAddress], classes )
   const taxed = order.channel !== 'etsy' && washington
   const wholesale = order.channel === DIRECT_CHANNEL ? person.Roles.some( r => r.name === 'Wholesale Customer' ) : !RETAIL_CHANNELS.has( order.channel )
   const classRef = salesClass( wholesale, washington, refs, warnings )

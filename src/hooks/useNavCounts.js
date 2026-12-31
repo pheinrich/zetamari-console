@@ -18,13 +18,13 @@ export function announceNavCountsChanged()
 }
 
 // The menu's bubbles: {receivedEmails, newChannelOrders, openShipments,
-// viewedProposals} - see readNavCounts(). Re-checked on every page change, on
+// viewedProposals, artfulHomeNotices} - see readNavCounts(). Re-checked on every page change, on
 // announceNavCountsChanged(), when the window regains focus, and once a
 // minute - new mail arrives without anyone navigating.
 export default function useNavCounts()
 {
   const pathname = usePathname()
-  const [counts, setCounts] = useState( {receivedEmails: 0, newChannelOrders: 0, openShipments: 0, viewedProposals: 0} )
+  const [counts, setCounts] = useState( {receivedEmails: 0, newChannelOrders: 0, openShipments: 0, viewedProposals: 0, artfulHomeNotices: 0} )
 
   useEffect( () => {
     let live = true

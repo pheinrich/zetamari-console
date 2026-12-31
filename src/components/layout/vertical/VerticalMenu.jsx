@@ -28,10 +28,11 @@ const RenderExpandIcon = ({ open, transitionDuration }) => (
 const VerticalMenu = ({ scrollMenu }) => {
   // Hooks
   const theme = useTheme()
-  const { receivedEmails, newChannelOrders, openShipments, viewedProposals } = useNavCounts()
+  const { receivedEmails, newChannelOrders, openShipments, viewedProposals, artfulHomeNotices } = useNavCounts()
   const verticalNavOptions = useVerticalNav()
 
   // Vars
+  const parsed = newChannelOrders + artfulHomeNotices
   const { isBreakpointReached, transitionDuration } = verticalNavOptions
 
   const ScrollWrapper = isBreakpointReached ? 'div' : PerfectScrollbar
@@ -88,7 +89,7 @@ const VerticalMenu = ({ scrollMenu }) => {
           <MenuItem
             href='/channel-orders'
             icon={<i className='ri-inbox-line' />}
-            suffix={newChannelOrders > 0 && <Chip size='small' color='error' label={newChannelOrders} />}
+            suffix={parsed > 0 && <Chip size='small' color='error' label={parsed} />}
           >
             parsed
           </MenuItem>
