@@ -224,10 +224,10 @@ export async function artfulHomeReport()
   }
 }
 
-// Someone has seen that an Order's promised date changed
-export async function acknowledgeArtfulHomeDate( orderId )
+// Someone has seen that these Orders' promised dates changed
+export async function acknowledgeArtfulHomeDates( orderIds )
 {
-  await Order.update( {promisedDateWas: null}, {where: {id: orderId}} )
+  await Order.update( {promisedDateWas: null}, {where: {id: orderIds}} )
 }
 
 async function tellWhoTurnedItOn( reason )
