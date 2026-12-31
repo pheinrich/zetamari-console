@@ -25,6 +25,7 @@ import { auth } from '@/libs/auth'
 import { isDiscountEligible, DEFAULT_DISCOUNT_PERCENT } from '@/libs/customerLoyalty'
 import { deleteOwnedAddress, saveOwnedAddress } from '@/libs/addresses'
 import { withImagesRemoved, withThumbnails } from '@/libs/personImages'
+import { cleanRichText, richTextLength } from '@/utils/richText'
 
 // Users and Customers were merged into one People table (see
 // 20260917010000-merge-people.js and CONTEXT.md's Person entry) - what
@@ -441,19 +442,20 @@ export async function deleteCustomer( id )
   } ) )
 }
 
-// Their testimonial, saved from its own tab rather than with updateCustomer()
-// -> {testimonial} as saved (null when emptied), or {error}
-export async function saveTestimonial( id, text )
+const MAX_TESTIMONIAL = 20_000   // characters
+
+// Their testimonial (rich text), saved from its own tab rather than with
+// updateCustomer() -> {testimonial} as saved (null when emptied), or {error}
+export async function saveTestimonial( id, doc )
 {
   const session = await auth()
 
   if( !session )
     unauthorized()
 
-  const testimonial = String( text ?? '' ).trim() || null
+  const testimonial = cleanRichText( doc )
 
-  // What the column holds, in bytes; longer text would fail to save
-  if( testimonial && Buffer.byteLength( testimonial ) > 65_535 )
+  if( richTextLength( testimonial ) > MAX_TESTIMONIAL )
     return {error: 'That testimonial is too long to save'}
 
   const person = await Person.findByPk( id )
