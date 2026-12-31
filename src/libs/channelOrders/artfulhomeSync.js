@@ -25,10 +25,12 @@ import { canSendEmail, sendEmail } from '@/libs/email'
 
 const CHANNEL = 'artfulhome'
 const GAP_MS = 5_000
-const MAX_WAIT_MS = 30_000
+const MAX_WAIT_MS = 10_000   // a check has to fit in the 60 seconds Vercel gives it
 const MAX_PER_DAY = 60
 const MISSING_DAYS = 60   // older orders may predate the console
 const SHIPPED_DAYS = 14   // how long a shipped order is reported for
+
+const AT_ONCE = 5   // the database pool's size
 
 const OPEN = ['new', 'committed', 'partially shipped']
 
@@ -116,18 +118,22 @@ export async function applyOrders( found )
   const channelOrders = await ChannelOrder.findAll( {where: {channel: CHANNEL, externalOrderId: found.map( o => o.ref )}} )
   const byRef = new Map( channelOrders.map( c => [c.externalOrderId, c] ) )
 
-  for( const order of found )
-    if( byRef.has( order.ref ) )
-      await sequelize.transaction( transaction => applyOrder( byRef.get( order.ref ), order, transaction ) )
+  const known = found.filter( o => byRef.has( o.ref ) )
+
+  // A few at a time: one by one, a hundred could outlast the time we have
+  for( let i = 0; i < known.length; i += AT_ONCE )
+    await Promise.all( known.slice( i, i + AT_ONCE ).map( o => applyOrder( byRef.get( o.ref ), o ) ) )
 
   await followShipDates( channelOrders.filter( c => c.status === 'accepted' ).map( c => c.id ) )
 
   return found.filter( o => !byRef.has( o.ref ) )
 }
 
-async function applyOrder( channelOrder, found, transaction )
+async function applyOrder( channelOrder, found )
 {
-  await channelOrder.update( {
+  const isNew = channelOrder.status === 'new'
+
+  channelOrder.set( {
     channelStatus: found.status,
     channelShipDate: found.shipDate,
     channelShippedOn: found.shippedOn,
@@ -136,42 +142,41 @@ async function applyOrder( channelOrder, found, transaction )
 
     // The promised date offered on accepting it. Until then no one has
     // settled on one, so it follows Artful Home's.
-    requestedShipDate: channelOrder.status === 'new' ? found.shipDate ?? channelOrder.requestedShipDate : channelOrder.requestedShipDate ?? found.shipDate,
-  }, {transaction} )
+    requestedShipDate: isNew ? found.shipDate ?? channelOrder.requestedShipDate : channelOrder.requestedShipDate ?? found.shipDate,
+  } )
+
+  await channelOrder.save()   // sends nothing when nothing changed
 
   // Its own prices are surer than our table of them (artfulhomePrices.js)
-  if( channelOrder.status === 'new' )
+  if( isNew )
     for( const {sku, unitPrice} of found.lines )
       if( sku && unitPrice !== null )
-        await ChannelOrderLine.update( {unitPrice}, {where: {channelOrderId: channelOrder.id, sku}, transaction} )
+        await ChannelOrderLine.update( {unitPrice}, {where: {channelOrderId: channelOrder.id, sku}} )
 }
 
 // Makes the promised dates of these Channel Orders' Orders Artful Home's. An
 // Order combined from several has the earliest of those still to ship.
 async function followShipDates( channelOrderIds )
 {
+  const links = await ChannelOrderOrder.findAll( {where: {channelOrderId: channelOrderIds}} )
+
   const orders = await Order.findAll( {
-    attributes: ['id'],
-    include: [{model: ChannelOrder, attributes: [], through: {attributes: []}, where: {id: channelOrderIds}}],
+    where: {id: links.map( l => l.orderId )},
+    include: [{model: ChannelOrder, attributes: ['channelShipDate'], through: {attributes: []}, where: {channel: CHANNEL, channelStatus: OPEN, channelShipDate: {[Op.ne]: null}}}],
   } )
 
-  for( const {id} of orders )
-    await sequelize.transaction( async transaction => {
-      const order = await Order.findByPk( id, {transaction, lock: transaction.LOCK.UPDATE} )
+  for( const order of orders )
+  {
+    const due = order.ChannelOrders.map( c => c.channelShipDate ).sort()[0]
 
-      const due = await ChannelOrder.min( 'channelShipDate', {
-        where: {channel: CHANNEL, channelStatus: OPEN, id: (await ChannelOrderOrder.findAll( {where: {orderId: id}, transaction} )).map( l => l.channelOrderId )},
-        transaction,
-      } )
+    if( order.promisedDate === due )
+      continue
 
-      if( !order || !due || order.promisedDate === due )
-        return
+    // Changed twice before anyone looked: they last saw the first date
+    const was = order.promisedDateWas ?? order.promisedDate
 
-      // Changed twice before anyone looked: they last saw the first date
-      const was = order.promisedDateWas ?? order.promisedDate
-
-      await order.update( {promisedDate: due, promisedDateOrigin: 'explicit', promisedDateWas: was === due ? null : was, scheduleStale: true}, {transaction} )
-    } )
+    await order.update( {promisedDate: due, promisedDateOrigin: 'explicit', promisedDateWas: was === due ? null : was, scheduleStale: true} )
+  }
 }
 
 // What needs a person -> {dates, shipped, canceled, missing}: Orders whose

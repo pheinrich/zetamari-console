@@ -8,7 +8,7 @@ import QuickBooksConnection from './QuickBooksConnection'
 import SettingsForm from './SettingsForm'
 
 // "Check now" on Artful Home runs here, and paces its requests
-export const maxDuration = 120
+export const maxDuration = 60
 
 export default async function SettingsPage( {searchParams} )
 {
