@@ -30,6 +30,7 @@ const Person = sequelize.define(
     addressId: { type: DataTypes.INTEGER, allowNull: true, references: { model: Address, key: 'id' } },   // see Address.js
     website: { type: DataTypes.STRING },
     notes: { type: DataTypes.TEXT },
+    testimonial: { type: DataTypes.TEXT },   // their feedback, in their own words
     createdOn: { type: DataTypes.DATEONLY, allowNull: false, defaultValue: DataTypes.NOW },
 
     // Tri-state - see the old Customer model's doc comment on this same

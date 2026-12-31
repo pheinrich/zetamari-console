@@ -17,6 +17,7 @@ import CustomerOrdersTable from './CustomerOrdersTable'
 import CustomerProfile from './CustomerProfile'
 import CustomerSourceEditor from './CustomerSourceEditor'
 import CustomerTabs from './CustomerTabs'
+import CustomerTestimonial from './CustomerTestimonial'
 
 // Cutting a thumbnail out of a big photo (a server action of this page)
 export const maxDuration = 30
@@ -82,6 +83,7 @@ export default async function CustomerPage( {params} )
               </Card>
             ),
             images: <CustomerImages customerId={customer.id} images={images} hasThumbnail={Boolean( customer.thumbnailUrl )} />,
+            testimonial: <CustomerTestimonial customerId={customer.id} testimonial={customer.testimonial} />,
             sources: (
               <Card>
                 <CardHeader title='Sources' subheader='Everywhere this customer/contact record has come from' />

@@ -105,6 +105,9 @@ The Google Sheet's manual workaround column identifying a line item's primary ra
 **Person**:
 The single record for anyone the business deals with — staff, retail/wholesale customers, class students, art-show contacts — replacing the separate User (staff login) and Customer (contact/student) tables. See docs/adr/0008: a login-capable "User" and a "Customer" turned out to be the same underlying concept (a person playing a role), so `User`/`Customer` were merged into one `People` table once Role gave the app somewhere to put "which capacities does this person act in" other than a single enum column. A Person can hold any number of Roles at once (e.g. an Owner who's also an Admin and a Student), including zero. Whether a Person "is a User" is derived from whether `password` is set, not a stored flag — the same "derived, not stored" spirit as a Customer "being a student" via LiveClassAttendee.
 
+**Testimonial**:
+A Person's feedback about the work, in their own words: one plain-text field on the Testimonial tab of their Address Book page. For the console's users only; nothing publishes it.
+
 **Contact Image**:
 A picture attached to one Person, with an optional caption, on the Images tab of their Address Book page. Private: kept apart from product images (which are public and shared between products), it's only shown through links the console makes for someone signed in, which expire. A square dragged out on one becomes the Person's **thumbnail**, shown by their name: a separate small copy, so it stays if the image goes. Deleting the Person deletes them all.
 

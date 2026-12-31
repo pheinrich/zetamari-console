@@ -7,6 +7,7 @@ import bcrypt from 'bcryptjs'
 
 import Address from '@/db/models/Address'
 import Person from '@/db/models/Person'
+import PersonImage from '@/db/models/PersonImage'
 import Role from '@/db/models/Role'
 
 // Side-effect import - wires up Person.belongsToMany(Role) (setRoles()
@@ -368,13 +369,24 @@ export async function readCustomers()
   for( const c of classCounts )
     classCountByCustomerId[c.customerId] = Number( c.get( 'count' ) )
 
+  const pictured = await PersonImage.findAll( {attributes: ['personId'], group: ['personId'], raw: true} )
+  const picturedIds = new Set( pictured.map( i => i.personId ) )
+
   // Plain objects, not Sequelize instances - needed once this crosses
   // into a 'use client' table component (same reasoning as readProducts).
-  return withThumbnails( customers.map( c => ({
-    ...c.toJSON(),
-    orderCount: orderCountByCustomerId[c.id] || 0,
-    classCount: classCountByCustomerId[c.id] || 0,
-  }) ) )
+  // A list only needs to know there's a testimonial, not all it says.
+  return withThumbnails( customers.map( c => {
+    const {testimonial, ...customer} = c.toJSON()
+
+    return {
+      ...customer,
+      orderCount: orderCountByCustomerId[c.id] || 0,
+      classCount: classCountByCustomerId[c.id] || 0,
+      hasThumbnail: Boolean( customer.thumbnailKey ),
+      hasImages: picturedIds.has( c.id ),
+      hasTestimonial: Boolean( testimonial ),
+    }
+  } ) )
 }
 
 export async function updateCustomer( data )
@@ -427,6 +439,31 @@ export async function deleteCustomer( id )
     await person.destroy( {transaction: t} )
     await deleteOwnedAddress( person, t )
   } ) )
+}
+
+// Their testimonial, saved from its own tab rather than with updateCustomer()
+// -> {testimonial} as saved (null when emptied), or {error}
+export async function saveTestimonial( id, text )
+{
+  const session = await auth()
+
+  if( !session )
+    unauthorized()
+
+  const testimonial = String( text ?? '' ).trim() || null
+
+  // What the column holds, in bytes; longer text would fail to save
+  if( testimonial && Buffer.byteLength( testimonial ) > 65_535 )
+    return {error: 'That testimonial is too long to save'}
+
+  const person = await Person.findByPk( id )
+
+  if( !person )
+    return {error: 'That contact no longer exists'}
+
+  await person.update( {testimonial} )
+
+  return {testimonial}
 }
 
 // --- Sources -------------------------------------------------------------

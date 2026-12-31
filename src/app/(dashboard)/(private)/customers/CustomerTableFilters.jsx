@@ -1,68 +1,98 @@
 'use client'
 
-import CardContent from '@mui/material/CardContent'
-import FormControl from '@mui/material/FormControl'
-import InputLabel from '@mui/material/InputLabel'
-import MenuItem from '@mui/material/MenuItem'
-import Select from '@mui/material/Select'
+import { useState } from 'react'
 
-// `width` is just enough for the label and the longest option, so that
-// all the filters fit on one line (they wrap only on phones).
+import Button from '@mui/material/Button'
+import Popover from '@mui/material/Popover'
+import ToggleButton from '@mui/material/ToggleButton'
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
+import Typography from '@mui/material/Typography'
+
+const YES_NO = [['', 'All'], ['yes', 'Yes'], ['no', 'No']]
+const TYPE_ROLES = {wholesale: 'Wholesale Customer', retail: 'Retail Customer'}
+
+// '' is each filter's "no filter". `test` says whether a customer passes
+// any other value.
 const FILTERS = [
-  {id: 'type', label: 'Type', width: 130, options: [['', 'All Types'], ['wholesale', 'Wholesale'], ['retail', 'Retail']]},
-  {id: 'marketing', label: 'Email Marketing', width: 170, options: [['', 'All'], ['yes', 'Opted In'], ['no', 'Opted Out'], ['unknown', 'Unknown']]},
-  {id: 'orders', label: 'Orders', width: 155, options: [['', 'All'], ['some', 'Has ordered'], ['none', 'Never ordered']]},
-  {id: 'classes', label: 'Classes', width: 160, options: [['', 'All'], ['some', 'Has attended'], ['none', 'Never attended']]},
+  {
+    id: 'type',
+    label: 'Type',
+    options: [['', 'All'], ['wholesale', 'Wholesale'], ['retail', 'Retail']],
+    test: (c, value) => Boolean( c.Roles?.some( r => r.name === TYPE_ROLES[value] ) ),
+  },
+  {
+    // Tri-state - see the acceptsEmailMarketing model doc comment. 'no' is
+    // an explicit opt-out (false), not merely unknown (null).
+    id: 'marketing',
+    label: 'Accepts Email Marketing',
+    options: [...YES_NO, ['unknown', 'Unknown']],
+    test: (c, value) => (c.acceptsEmailMarketing ?? null) === {yes: true, no: false, unknown: null}[value],
+  },
+  {id: 'hasOrdered', label: 'Has Ordered', options: YES_NO, test: (c, value) => Boolean( c.orderCount ) === ('yes' === value)},
+  {id: 'hasAttended', label: 'Has Attended Class', options: YES_NO, test: (c, value) => Boolean( c.classCount ) === ('yes' === value)},
+  {id: 'hasThumbnail', label: 'Has Thumbnail', options: YES_NO, test: (c, value) => c.hasThumbnail === ('yes' === value)},
+  {id: 'hasImages', label: 'Has Images', options: YES_NO, test: (c, value) => c.hasImages === ('yes' === value)},
+  {id: 'hasTestimonial', label: 'Has Testimonial', options: YES_NO, test: (c, value) => c.hasTestimonial === ('yes' === value)},
 ]
 
-// The customers that pass `filters`. Defensive defaults - a view persisted
-// from before this filter set changed (see useTableViewState.js) may be
-// missing newer keys entirely.
+// The customers that pass `filters`. A view kept from before the filters
+// changed (see useTableViewState.js) may lack some, or have others.
 export function filterCustomers( customers, filters )
 {
-  const { type = '', marketing = '', orders = '', classes = '' } = filters || {}
-  const roleName = 'wholesale' === type ? 'Wholesale Customer' : 'retail' === type ? 'Retail Customer' : null
+  const active = FILTERS.filter( f => filters?.[f.id] )
 
-  return (customers ?? []).filter( customer => {
-    if( roleName && !customer.Roles?.some( r => r.name === roleName ) ) return false
-
-    // Tri-state - see the acceptsEmailMarketing model doc comment.
-    // 'no' here means an explicit opt-out (false), not merely "unknown"
-    // (null), which has its own option below.
-    if( marketing === 'yes' && true !== customer.acceptsEmailMarketing ) return false
-    if( marketing === 'no' && false !== customer.acceptsEmailMarketing ) return false
-    if( marketing === 'unknown' && null != customer.acceptsEmailMarketing ) return false
-
-    if( orders === 'none' && customer.orderCount ) return false
-    if( orders === 'some' && !customer.orderCount ) return false
-
-    if( classes === 'none' && customer.classCount ) return false
-    if( classes === 'some' && !customer.classCount ) return false
-
-    return true
-  } )
+  return (customers ?? []).filter( c => active.every( f => f.test( c, filters[f.id] ) ) )
 }
 
-// Controlled by the caller (filters + onFiltersChange), which lets the
-// selected values persist via CustomersListTable's useTableViewState
-// instead of resetting on remount.
+// A Filter button, saying how many are on, that opens a popup to choose them.
+// Each choice applies at once. Controlled by the caller (filters +
+// onFiltersChange), which lets the selected values persist via
+// CustomersListTable's useTableViewState instead of resetting on remount.
 export default function CustomerTableFilters( {filters, onFiltersChange} )
 {
+  const [anchor, setAnchor] = useState( null )
+  const count = FILTERS.filter( f => filters?.[f.id] ).length
+
   return (
-    <CardContent className='flex flex-wrap gap-3'>
-      {FILTERS.map( ({id, label, width, options}) => (
-        <FormControl key={id} size='small' sx={{ width }}>
-          <InputLabel id={`customer-${id}-filter`}>{label}</InputLabel>
-          <Select
-            label={label}
-            labelId={`customer-${id}-filter`}
-            value={filters?.[id] ?? ''}
-            onChange={e => onFiltersChange( {...filters, [id]: e.target.value} )}
-          >
-            {options.map( ([value, text]) => <MenuItem key={value} value={value}>{text}</MenuItem> )}
-          </Select>
-        </FormControl>
-      ) )}
-    </CardContent>
+    <>
+      <Button
+        variant='outlined'
+        color={count ? 'primary' : 'secondary'}
+        aria-haspopup='dialog'
+        aria-expanded={Boolean( anchor )}
+        onClick={e => setAnchor( e.currentTarget )}
+        startIcon={<i className='ri-filter-3-line' />}
+      >
+        {count ? `Filter (${count})` : 'Filter'}
+      </Button>
+      <Popover
+        open={Boolean( anchor )}
+        anchorEl={anchor}
+        onClose={() => setAnchor( null )}
+        anchorOrigin={{vertical: 'bottom', horizontal: 'left'}}
+        transformOrigin={{vertical: 'top', horizontal: 'left'}}
+        slotProps={{paper: {role: 'dialog', 'aria-label': 'Filters', className: 'mbs-1'}}}
+      >
+        <div className='grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 p-5'>
+          {FILTERS.map( ({id, label, options}) => (
+            <div key={id} className='flex flex-col gap-1'>
+              <Typography id={`customer-${id}-filter`} variant='body2' className='font-medium' color='text.primary'>{label}</Typography>
+              <ToggleButtonGroup
+                exclusive
+                size='small'
+                color='primary'
+                className='flex-wrap'
+                aria-labelledby={`customer-${id}-filter`}
+                value={filters?.[id] ?? ''}
+                onChange={(e, value) => null !== value && onFiltersChange( {...filters, [id]: value} )}
+              >
+                {options.map( ([value, text]) => <ToggleButton key={value} value={value}>{text}</ToggleButton> )}
+              </ToggleButtonGroup>
+            </div>
+          ) )}
+          <Button className='self-end justify-self-end' size='small' color='secondary' variant='outlined' disabled={!count} onClick={() => onFiltersChange( {} )}>Reset</Button>
+        </div>
+      </Popover>
+    </>
   )
 }
