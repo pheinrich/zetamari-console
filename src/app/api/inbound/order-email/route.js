@@ -30,7 +30,7 @@ import { readSnsEnvelope } from '@/libs/channelOrders/sns'
 // non-2xx would only make the sender retry an email that will fail the
 // same way.
 export const runtime = 'nodejs'
-export const maxDuration = 120
+export const maxDuration = 60
 
 export async function POST( request )
 {

@@ -16,7 +16,7 @@ const PATHS = {
 }
 
 const STATUSES = {1: 'new', 2: 'committed', 3: 'canceled', 4: 'shipped', 5: 'partially shipped'}
-const TIMEOUT_MS = 20_000
+const TIMEOUT_MS = 15_000
 const NEWEST = 100   // about five months of orders
 
 // Artful Home turned us away (a wrong password, a block, "too many
