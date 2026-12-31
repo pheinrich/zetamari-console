@@ -13,7 +13,7 @@ const TABS = [
   { value: 'orders', label: 'Orders', icon: 'ri-shopping-cart-2-line' },
   { value: 'classes', label: 'Classes', icon: 'ri-graduation-cap-line' },
   { value: 'images', label: 'Images', icon: 'ri-image-line' },
-  { value: 'testimonial', label: 'Testimonial', icon: 'ri-double-quotes-l', keepMounted: true },   // keeps unsaved text
+  { value: 'testimonial', label: 'Testimonial', icon: 'ri-double-quotes-l', keepMounted: true },   // once opened, so it keeps unsaved text
   { value: 'sources', label: 'Sources', icon: 'ri-links-line' },
 ]
 
@@ -22,12 +22,19 @@ const TABS = [
 export default function CustomerTabs( {tabContent} )
 {
   const [activeTab, setActiveTab] = useState( 'orders' )
+  const [opened, setOpened] = useState( ['orders'] )
+
+  function open( value )
+  {
+    setActiveTab( value )
+    setOpened( tabs => tabs.includes( value ) ? tabs : [...tabs, value] )
+  }
 
   return (
     <TabContext value={activeTab}>
       <Grid container spacing={6}>
         <Grid size={{ xs: 12 }}>
-          <CustomTabList onChange={(e, value) => setActiveTab( value )} variant='scrollable' pill='true'>
+          <CustomTabList onChange={(e, value) => open( value )} variant='scrollable' pill='true'>
             {TABS.map( tab => (
               <Tab
                 key={tab.value}
@@ -41,7 +48,7 @@ export default function CustomerTabs( {tabContent} )
         </Grid>
         <Grid size={{ xs: 12 }}>
           {TABS.map( tab => (
-            <TabPanel key={tab.value} value={tab.value} keepMounted={tab.keepMounted} className='p-0'>
+            <TabPanel key={tab.value} value={tab.value} keepMounted={tab.keepMounted && opened.includes( tab.value )} className='p-0'>
               {tabContent[tab.value]}
             </TabPanel>
           ) )}
