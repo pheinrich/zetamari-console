@@ -57,9 +57,9 @@ export async function checkArtfulHome()
   return sync.syncArtfulHome()
 }
 
-// Someone has seen that an Order's promised date changed
-export async function acknowledgeArtfulHomeDate( orderId )
+// Someone has seen that these Orders' promised dates changed
+export async function acknowledgeArtfulHomeDates( orderIds )
 {
   await requireSession()
-  await sync.acknowledgeArtfulHomeDate( Number( orderId ) )
+  await sync.acknowledgeArtfulHomeDates( orderIds.map( Number ) )
 }
