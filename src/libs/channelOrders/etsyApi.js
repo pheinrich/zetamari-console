@@ -2,8 +2,8 @@ import { createHash, randomBytes } from 'crypto'
 
 import ApiCredential from '@/db/models/ApiCredential'
 
-// Etsy's Open API v3, for the one thing its order email lacks: each
-// line's SKU. The email's order number is Etsy's receipt id, and
+// Etsy's Open API v3, for the shop's reviews (etsyReviews.js) and the one
+// thing its order email lacks: each line's SKU. The email's order number is Etsy's receipt id, and
 // GET /shops/{shop_id}/receipts/{receipt_id} lists the receipt's
 // transactions with their SKUs and variations.
 //
@@ -120,6 +120,40 @@ export async function fetchEtsyReceipt( receiptId )
   return {lines, linesComplete: true, expectedLineCount: lines.length}
 }
 
+// The reviews of the shop's sales written after `since` (a Date, or null
+// for all), as Etsy gives them: {transaction_id, rating, review,
+// created_timestamp, ...}.
+export async function fetchEtsyReviews( since )
+{
+  const credential = await ApiCredential.findByPk( 'etsy' )
+
+  if( !credential?.refreshToken )
+    throw new Error( 'Etsy isn\'t connected - use "Connect Etsy" on the Channel Orders page' )
+
+  const token = await accessToken( credential )
+  const after = since ? `&min_created=${Math.floor( since.getTime() / 1000 ) + 1}` : ''
+  const reviews = []
+
+  for( ;; )
+  {
+    const page = await etsyGet( `/application/shops/${credential.accountId}/reviews?limit=100&offset=${reviews.length}${after}`, token )
+
+    reviews.push( ...page.results )
+
+    if( !page.results.length || reviews.length >= page.count )
+      return reviews
+  }
+}
+
+// The order number (receipt id) a sale belongs to, and what was sold
+export async function fetchEtsyTransaction( transactionId )
+{
+  const credential = await ApiCredential.findByPk( 'etsy' )
+  const t = await etsyGet( `/application/shops/${credential.accountId}/transactions/${transactionId}`, await accessToken( credential ) )
+
+  return {receiptId: String( t.receipt_id ), title: t.title ?? null}
+}
+
 export function withEtsyReceipt( order, receipt )
 {
   return {...order, ...receipt}
@@ -182,7 +216,7 @@ async function etsyGet( path, token )
   const body = await response.json().catch( () => ({}) )
 
   if( !response.ok )
-    throw new Error( `GET ${path.replace( /\/\d+/g, '/…' )} returned ${response.status}${body.error ? ` (${body.error})` : ''}` )
+    throw Object.assign( new Error( `GET ${path.replace( /\/\d+/g, '/…' )} returned ${response.status}${body.error ? ` (${body.error})` : ''}` ), {status: response.status} )
 
   return body
 }
