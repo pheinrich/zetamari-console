@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from 'react'
 
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
 import { toast } from 'react-toastify'
@@ -24,7 +23,9 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 
 import { addLiveClassAttendee, removeLiveClassAttendee, setLiveClassAttendeeCustomer, updateLiveClassAttendee } from '@/db/actions/liveClass'
-import { customerFullName, personDisplayName } from '@/utils/customerName'
+import { customerFullName, personDisplayName, personName } from '@/utils/customerName'
+import { NameLines } from '@/components/CustomerName'
+import CustomAvatar from '@core/components/mui/Avatar'
 import tableStyles from '@core/styles/table.module.css'
 import { useConfirm } from '@/contexts/confirmContext'
 import DateField from '@/components/DateField'
@@ -244,15 +245,17 @@ export default function LiveClassAttendeeEditor( {liveClassId, attendees, custom
             {attendees.map( attendee => (
               <tr key={attendee.id}>
                 <td>
-                  <div className='flex flex-col'>
-                    {attendee.Customer ? (
-                      <Link href={`/customers/${attendee.Customer.id}`}>
-                        {[attendee.firstName, attendee.lastName].filter( Boolean ).join( ' ' ) || personDisplayName( attendee.Customer )}
-                      </Link>
-                    ) : (
-                      <Typography>{[attendee.firstName, attendee.lastName].filter( Boolean ).join( ' ' ) || '—'}</Typography>
-                    )}
-                    {!attendee.Customer && <Chip label='not linked to a customer' variant='tonal' size='small' className='is-fit' />}
+                  <div className='flex items-center gap-4'>
+                    <CustomAvatar skin='light' color='primary' size={38} src={attendee.Customer?.thumbnailUrl ?? undefined}>
+                      <i className='ri-user-line text-lg' />
+                    </CustomAvatar>
+                    <div className='flex flex-col'>
+                      <NameLines
+                        name={personName( attendee ) ?? (attendee.Customer ? personDisplayName( attendee.Customer ) : '—')}
+                        href={attendee.Customer && `/customers/${attendee.Customer.id}`}
+                      />
+                      {!attendee.Customer && <Chip label='not linked to a customer' variant='tonal' size='small' className='is-fit' />}
+                    </div>
                   </div>
                 </td>
                 <td>
