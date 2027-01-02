@@ -23,6 +23,7 @@ import { occurrenceDateRange } from '@/utils/basicEventFormat'
 import { linkClassInvoices, setSeatInvoice } from '@/libs/classInvoices'
 import { changeSeat, enrollSubstrate, markSubstrateBilled, removeClass, removeSeat, seatSubstrates, setSeatSubstrate, substrateOptions } from '@/libs/classSubstrates'
 import { addressFields, saveOwnedAddress } from '@/libs/addresses'
+import { withThumbnails } from '@/libs/personImages'
 
 // A class's Location with its Address, for every read that shows one
 const WITH_LOCATION = {model: Location, include: [Address]}
@@ -112,7 +113,16 @@ export async function readLiveClass( id, eager )
       order: [[BasicEvent, 'startDatetime', 'ASC']],
     } )
 
-    return liveClass?.toJSON()
+    if( !liveClass )
+      return undefined
+
+    const {LiveClassAttendees: attendees, ...rest} = liveClass.toJSON()
+
+    // Each linked attendee's Customer gets a thumbnailUrl
+    return {
+      ...rest,
+      LiveClassAttendees: await Promise.all( attendees.map( async a => a.Customer ? {...a, Customer: (await withThumbnails( [a.Customer] ))[0]} : a ) ),
+    }
   }
 
   const liveClass = await LiveClass.findByPk( id, {include: [WITH_LOCATION]} )
